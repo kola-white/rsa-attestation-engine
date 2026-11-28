@@ -1,0 +1,20 @@
+{
+  "observedAt": "2026-11-28T22:41:16.934Z",
+  "synthetic": true,
+  "receivedByteIntegrity": "PASS",
+  "credentialSHA256": "362c895e3822f49172b0889c1c48c932cbf0049123ff1e3f3ecbb771ff0936ec",
+  "independentGoJSAgreement": true,
+  "cryptographicIntegrity": "VALID",
+  "temporalValidity": "INVALID",
+  "currentStatus": "UNKNOWN",
+  "authority": "UNKNOWN",
+  "overall": "REJECTED",
+  "notice": "Byte integrity and signature checks do not establish current complete trust or holder possession.",
+  "recipientFileName": "cvera-credential-afc70579-871a-45f6-90e5-10332f1fae65.sd-jwt",
+  "receiptMethod": "Owner confirmed direct native Export signed credential \u2192 AirDrop \u2192 Mac Downloads. Files-first fallback was prepared but was not used.",
+  "byteCount": 2956,
+  "credentialExpiresAtUTC": "2026-11-28T17:07:51+00:00",
+  "temporalExplanation": "The unchanged synthetic credential expired before receipt verification. Its valid signature and exact byte integrity do not override temporal failure or unknown current authority/status.",
+  "sourceCredentialUnchanged": true,
+  "ownerConfirmedReceipt": true
+}

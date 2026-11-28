@@ -966,3 +966,10 @@ export const useAuth = (): AuthContextValue => {
 };
 
 export { AuthError, KratosFormError };
+
+// Debug-only injection for offline physical-device acceptance. The production
+// AuthProvider, storage and backend authority checks are never replaced normally.
+export function Stage4EDeviceAuthBoundary({value,children}:{value:AuthContextValue;children:ReactNode}) {
+  if (!__DEV__ || process.env.EXPO_PUBLIC_STAGE4E_DEVICE !== "1") throw new Error("Device acceptance is disabled");
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

@@ -1,0 +1,165 @@
+{
+  "contract": "cvera.stage4e.reuse.v1",
+  "tests": [
+    {
+      "name": "one-attestation-one-issuance-exact-retention",
+      "result": "PASS"
+    },
+    {
+      "name": "verifier-owned-key-fresh-request-default-deny",
+      "result": "PASS"
+    },
+    {
+      "name": "encrypted-vault-no-private-key-in-credential",
+      "result": "PASS"
+    },
+    {
+      "name": "wrong-passphrase-no-holder-use",
+      "result": "PASS"
+    },
+    {
+      "name": "tampered-vault-rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "unsafe-vault-permissions-rejected",
+      "result": "PASS"
+    },
+    {
+      "name": "verifier-a-separate-holder-session",
+      "result": "PASS"
+    },
+    {
+      "name": "verifier-a-persistent-client-verification",
+      "result": "PASS"
+    },
+    {
+      "name": "verifier-b-separate-holder-session",
+      "result": "PASS"
+    },
+    {
+      "name": "verifier-b-persistent-client-verification",
+      "result": "PASS"
+    },
+    {
+      "name": "two-distinct-presentations-one-unchanged-credential",
+      "result": "PASS"
+    },
+    {
+      "name": "cross-verifier-substitution",
+      "result": "PASS"
+    },
+    {
+      "name": "copied-credential-without-holder-proof",
+      "result": "PASS"
+    },
+    {
+      "name": "unknown-verifier-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "unauthorized-verifier-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "no-full-disclosure-policy-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "tampered-request-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "expired-request-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "missing-trust-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "stale-status-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "invalid-status-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "genuine-context-rejects-synthetic-no-disclosure",
+      "result": "PASS"
+    },
+    {
+      "name": "scope-context-change-invalidates-consent",
+      "result": "PASS"
+    },
+    {
+      "name": "missing-holder-authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "wrong-holder-key",
+      "result": "PASS"
+    },
+    {
+      "name": "cancel-has-no-export-or-reissuance",
+      "result": "PASS"
+    },
+    {
+      "name": "malformed-credential-export",
+      "result": "PASS"
+    },
+    {
+      "name": "retained-verifier-state-exclusive-lock",
+      "result": "PASS"
+    },
+    {
+      "name": "independent-go-javascript-reuse-revocation-agreement",
+      "result": "PASS"
+    },
+    {
+      "name": "unauthorized-and-cross-holder-retrieval-denied",
+      "result": "PASS"
+    },
+    {
+      "name": "authorized-holder-access-exact-issued-artifact",
+      "result": "PASS"
+    },
+    {
+      "name": "browser-cross-origin-and-query-leakage-denied",
+      "result": "PASS"
+    },
+    {
+      "name": "human-preview-cancel-no-release",
+      "result": "PASS"
+    },
+    {
+      "name": "human-authorize-deliver-verify",
+      "result": "PASS"
+    },
+    {
+      "name": "contradictory-machine-report-never-shows-success",
+      "result": "PASS"
+    },
+    {
+      "name": "retained-state-rejects-old-good-after-known-revocation",
+      "result": "PASS"
+    },
+    {
+      "name": "all-human-negative-explanations-are-actionable",
+      "result": "PASS"
+    }
+  ],
+  "testsPassed": 37,
+  "syntheticAttestations": 1,
+  "issuanceCalls": 1,
+  "credentialFingerprint": "2Y8Wif1SWWWBdbDigrpfygzTkbo419SItL30YZuhGSc",
+  "presentationFingerprints": [
+    "5l-PEBNQNUr9Vfq5K3avpyxIYnirTDfp6CUc0NPyhi8",
+    "IotLoJ58jaLogGjru0XV0lUuew7IxZmV_wngCezLZu8"
+  ],
+  "independentEvaluations": 6,
+  "matching": true,
+  "holderIsolation": "separate native holder processes",
+  "physicalDevice": "NOT EXECUTED"
+}

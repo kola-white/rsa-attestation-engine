@@ -18,10 +18,7 @@ export type EmploymentClaimDraft = {
   end_mm_yyyy: string | null; // null = current
 };
 
-export type EvidenceMimeType =
-  | "application/pdf"
-  | "image/jpeg"
-  | "image/png";
+export type EvidenceMimeType = "application/pdf" | "image/jpeg" | "image/png";
 
 export type EvidenceAttachment = {
   name: string;
@@ -41,6 +38,7 @@ export type RequestRowSnapshot = {
 
 export type RequestorStackParamList = {
   RequestorHome: undefined;
+  Credential: { request_id: string };
 
   RequestorNewRequest: undefined;
 

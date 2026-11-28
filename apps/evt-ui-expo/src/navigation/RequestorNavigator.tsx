@@ -7,6 +7,8 @@ import { RequestorNewRequestScreen } from "@/screens/RequestorNewRequestScreen";
 import { RequestorRequestDetailScreen } from "@/screens/RequestorRequestDetailScreen";
 import { EvidenceReviewLink } from "@/components/EvidenceReviewLink";
 
+import { CredentialScreen } from "@/screens/CredentialScreen";
+
 const Stack = createNativeStackNavigator<RequestorStackParamList>();
 
 export const RequestorNavigator: React.FC = () => {
@@ -20,11 +22,16 @@ export const RequestorNavigator: React.FC = () => {
       }}
     >
       <Stack.Screen
+        name="Credential"
+        component={CredentialScreen}
+        options={{ title: "Your credential", headerLargeTitle: false }}
+      />
+      <Stack.Screen
         name="RequestorHome"
         component={RequestorHomeScreen}
         options={{ title: "Request" }}
       />
-      
+
       <Stack.Screen
         name="RequestorNewRequest"
         component={RequestorNewRequestScreen}

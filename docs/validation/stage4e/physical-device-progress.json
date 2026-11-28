@@ -1,0 +1,280 @@
+{
+  "recordedAt": "2026-11-28T22:54:52.040418+00:00",
+  "implementationBase": "f19bf7491a6a35ebba3733340e81b37207df65e5",
+  "mainBaseline": "550125e99fa583b6b38c74d5d2d40c40b36b9072",
+  "scope": "Local isolated synthetic iPhone acceptance; no production or remote integration",
+  "device": {
+    "model": "iPhone 18 Pro Max",
+    "product": "iPhone19,3",
+    "os": "27.2.1",
+    "xcode": "27.2 (27B52)",
+    "personalIdentifiers": "Not retained in this public record"
+  },
+  "completed": {
+    "deviceDiscoveryOverUSB": "PASS",
+    "developerMode": "Enabled by owner, independently confirmed",
+    "developmentSigning": "PASS: owner-selected team, development identity and registered device profiles",
+    "signedBuildForTesting": "PASS",
+    "strictCodesignVerification": "PASS: isolated app and UI-test runner",
+    "isolatedAppInstallation": "PASS",
+    "sceneAndDevelopmentLink": "Physical console confirmed scene connection and URL handled; foreground reached",
+    "safeFixtureGuard": "Physical UI blocked inconsistent development configuration; no production sign-in mounted",
+    "bundleRemediation": "Explicit offline Metro excludes dotenv contexts; regenerated bundle confirms exclusion",
+    "affectedUnitTests": {
+      "passed": 10,
+      "failed": 0,
+      "localRuntime": "Node24.15.0",
+      "isolatedRuntime": "Node20; network disabled; source/dependencies mounted read-only"
+    },
+    "expoTypeScriptDiagnostics": 0,
+    "physicalRun09": {
+      "result": "PASS",
+      "tests": 3,
+      "failures": 0,
+      "durationSeconds": 115.853,
+      "coverage": [
+        "Native credential navigation/inspection",
+        "Other-account denial",
+        "Signed-out denial",
+        "Service unavailable",
+        "Native share failure handling",
+        "Real OS sharing cancellation",
+        "Five-category accessibility audit"
+      ],
+      "limitation": "Screenshot review subsequently found native large-title overlap; bounded fix and complete rerun10 required"
+    },
+    "layoutCorrection": "Credential route now uses standard-size navigation title and automatic scroll-view insets; exact signed credential unchanged.",
+    "physicalRun10": {
+      "result": "Passed",
+      "passedTests": 3,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "startedAt": "2026-11-28T22:22:35.864000+00:00",
+      "finishedAt": "2026-11-28T22:25:17.340000+00:00",
+      "testExecutionSeconds": 158.661,
+      "workflowWallSeconds": 161.437,
+      "accessibility": [
+        "contrast",
+        "hit region",
+        "sufficient description",
+        "clipped text",
+        "Dynamic Type"
+      ],
+      "accessibilityPositions": [
+        "Credential details",
+        "Export controls"
+      ],
+      "sourceChange": "Standard-size native title and automatic scroll insets; no credential or trust semantics changed",
+      "visualReview": "Actual physical screenshots inspected; overlapping title resolved; no development progress overlay in final credential screenshot",
+      "runtimeWarnings": "XCTest internal QoS priority-inversion warnings; no test failures",
+      "resultBundle": "/private/tmp/cvera-stage4e-physical-wireless-10.xcresult",
+      "resultBundlePrivate": "Contains device identifiers; not committed or uploaded"
+    },
+    "physicalFinalRun13": {
+      "result": "PASS",
+      "passedTests": 4,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "startedAt": "2026-11-28T22:49:53.320000+00:00",
+      "finishedAt": "2026-11-28T22:53:11.939000+00:00",
+      "testExecutionSeconds": 196.175,
+      "workflowWallSeconds": 198.579,
+      "tests": [
+        "Native accessibility at credential and export controls",
+        "Native navigation, ownership/session and unavailable/share-error states",
+        "Refresh triggers exactly one additional successful credential GET",
+        "Real native share cancellation"
+      ],
+      "resultBundle": "/private/tmp/cvera-stage4e-physical-final-13.xcresult",
+      "rawEvidence": "Private local artifact; device identifiers/system recording not committed",
+      "previousResults": "Original run10 3/3 PASS and handoff11 1/1 PASS preserved. Targeted Refresh diagnostic12 1/1 PASS."
+    }
+  },
+  "physicalAcceptance": {
+    "nativeNavigation": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "authorizedInspection": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "sessionBoundaries": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "errorStates": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "nativeShareCancellation": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "actualRecipientFileIntegrity": "PASS: actual owner-designated Downloads artifact equals original signed bytes; independent Go/JS agree on signature VALID, temporal INVALID, authority/status UNKNOWN, overall REJECTED. No policy weakened.",
+    "nativeAccessibilityAudit": "PASS: final physical iPhone run10, 3/3 tests, zero failures; see physicalRun10 and native XCTest source",
+    "humanReadability": "PASS: owner explicitly confirmed readable/usable controls and successful Export, View credential and Back.",
+    "nativeHolderKeyAndProof": "Not implemented or claimed; existing independent protected holder client remains supported",
+    "nativeRefresh": "PASS: actual physical GET count increases by exactly one; export remains available. Completion-feedback UX finding retained."
+  },
+  "wireless": {
+    "existingPairing": "paired; unchanged",
+    "developerMode": "enabled; unchanged",
+    "coreDeviceTunnel": "unavailable",
+    "bonjour": "No development service discovered during bounded browsing",
+    "knownHostnames": "No DNS resolution",
+    "directSuppliedIPv4": "Same configured subnet; no ICMP reply; development TCP checks timeout/host down",
+    "macNetwork": "Active Wi-Fi; application firewall disabled; no network/security settings changed",
+    "diagnosis": "No reachable wireless development endpoint; asleep/unreachable device or peer-isolated network not distinguishable remotely",
+    "notPerformed": [
+      "No unpair/reset",
+      "No certificate revocation",
+      "No provisioning changes for wireless",
+      "No broad network scan",
+      "No device or network settings changes"
+    ],
+    "hotspotRecheck": {
+      "recordedAt": "2026-11-28T22:01:14.422942+00:00",
+      "gatewayReachability": "PASS: 2/2 ICMP replies",
+      "developmentTCP62078": "reachable",
+      "developmentTCP58783": "connection refused",
+      "bonjour": "No development services discovered during bounded browsing",
+      "hostname": "Phone local hostname resolves; CoreDevice hostname does not",
+      "existingPairing": "unchanged; paired",
+      "coreDeviceTunnel": "unavailable; read-only usage assertion fails",
+      "supportedNextAction": "Device Hub + \u2192 Pair Nearby Device\u2026 (current Apple Xcode27 procedure); legacy direct-IP menu advice withdrawn",
+      "testLauncher": "Updated to current Mac hotspot address"
+    },
+    "deviceHubVersionCorrection": {
+      "recordedAt": "2026-11-28T22:08:38.586611+00:00",
+      "xcode": "27.2/27B52",
+      "deviceHub": "27.2/255.31.3",
+      "devicectl": "651.32",
+      "directIPReadOnlyAttempt": "device-not-found1000",
+      "directIPPairAttempt": "device-not-found1000",
+      "knownDevicePairAttempt": "connection error4000",
+      "pairingAfterAttempt": "paired; unchanged",
+      "supportedProcedure": "Device Hub + \u2192 Pair Nearby Device\u2026; iPhone-specific discovery and owner security steps",
+      "legacyAdvice": "Withdrawn: Devices and Simulators / Connect via IP Address is not the verified installed interface",
+      "ownerBoundary": "Device Hub sheet and required PIN/trust approval; no enabled macOS Accessibility automation"
+    },
+    "resolution": {
+      "ownerAction": "Device Hub + \u2192 Pair Nearby Device\u2026; owner reports worked",
+      "independentConfirmation": "CoreDevice connected, existing pairing paired, transport localNetwork, TCP tunnel connected; phone unlocked",
+      "discovery": "PASS; no USB required"
+    }
+  },
+  "failedStartupRuns": [
+    {
+      "attempt": "01",
+      "result": "Readiness failed; interrupted after repeated absence of foreground app"
+    },
+    {
+      "attempt": "02",
+      "result": "Readiness failed before scene compatibility"
+    },
+    {
+      "attempt": "03",
+      "result": "Foreground development launcher; readiness failed"
+    },
+    {
+      "attempt": "04",
+      "result": "Offline fixture guard blocked dotenv-origin override"
+    },
+    {
+      "attempt": "05",
+      "result": "Device unavailable; no UI test executed"
+    },
+    {
+      "attempt": "06",
+      "result": "Synthetic request row is a grouped native accessibility element; selector corrected without changing application behavior"
+    },
+    {
+      "attempt": "07",
+      "result": "Development banner audit, harness navigation reset and iOS27 popover dismissal corrected; no personal recipients selected"
+    },
+    {
+      "attempt": "08",
+      "result": "Navigation and native cancellation PASS; remaining development-banner audit fixed with explicit readiness wait"
+    }
+  ],
+  "privateEvidence": "Raw logs/xcresult retained locally under /private/tmp/cvera-stage4e-*; not uploaded. Device-wide diagnostic archive from initial default collection was not inspected or published; subsequent runs disable collection.",
+  "disposition": "AC-19 PASS within the authorized web+iPhone synthetic validation scope. Stage4E local implementation 21/21 PASS; remote integration and DONE DONE not authorized or claimed.",
+  "remoteOperations": "None; no push, PR, merge, deployment or production operations",
+  "sourceFingerprints": {
+    "apps/evt-ui-expo/metro.config.js": "c612215e47fe174886ebddbe79e7ee58da2dc1095ab1669d6841a8f5000a183d",
+    "apps/evt-ui-expo/native-support/CveraSceneDelegate.swift": "3cacc01c49a223ed4ae05a5e1853b21ef81d2831318c21f6dcb208de454b46dc",
+    "apps/evt-ui-expo/plugins/withCveraScene.js": "3478c559da26ce787bfb831c8adc225d2926a56477ab859fb0f5871705bf44cb",
+    "interoperability/stage4e/start-device-metro.py": "75771937f843ab633797c7c0d2c29528dc69858987a18e4a85be22f3e1b0ca75",
+    "tests/native/Stage4EDeviceUITests.swift": "53f80a7b832ba7debb1fbfcd79a6ed399d275e1410539766abf9b24373d26d4e",
+    "tests/stage4e-device.test.ts": "032b06ade3ba07a450d0dcaf77f1b6a12bb2c584523ad1892bd864e69627f9e4",
+    "apps/evt-ui-expo/screens/CredentialScreen.tsx": "e07f5866e3118db9dad8d127b2898eeeafc71cd8161cce2bd671c5cad8599dca",
+    "apps/evt-ui-expo/src/navigation/RequestorNavigator.tsx": "93fb6a1027c6e3be208258357ffb215e348dba2b3ff887df7ab288bcad17b45a",
+    "apps/evt-ui-expo/screens/Stage4EDeviceAcceptance.tsx": "b05484a17aee4a82cd0548813f1a28ffc90fc45f8cb137c7daad103cce5bf05e",
+    "apps/evt-ui-expo/src/api/credentialNativeExport.ts": "f42ac9528dbc3f352e0b0a8138d624b0969f8a9ccb791a0287ab0d197f31e6dc"
+  },
+  "cacheObservation": {
+    "afterRun09": "One private test-cache export from the earlier interrupted run07 (14:14) remained; no new run09 export file remained.",
+    "normalCompletion": "Successful cancellation completes the native callback and finally cleanup. Abrupt process termination can leave a private cache artifact until OS eviction; not a private-key export.",
+    "scope": "Only dedicated synthetic test app cache inspected; no unrelated app or personal files read."
+  },
+  "visualEvidence": [
+    "physical-ios-accessibility.png",
+    "physical-ios-credential.png",
+    "physical-ios-export-accessibility.png",
+    "physical-ios-restored.png",
+    "physical-ios-share-cancelled.png"
+  ],
+  "affectedNode20Regression": {
+    "clientTests": 48,
+    "requestorReviewUITests": 4,
+    "credentialAndNativeConfigTests": 10,
+    "failed": 0,
+    "expoTypeScriptDiagnostics": 0,
+    "network": "none",
+    "readOnlyInputs": true,
+    "notes": "Complete client/UI run plus affected revalidation after native layout correction; no backend/crypto/profile/publisher changes."
+  },
+  "filesFirstHandoff": {
+    "recordedAt": "2026-11-28T22:38:01.776827+00:00",
+    "ownerObservation": "Disconnecting Personal Hotspot interrupted the development app before recipient delivery. No received-file acceptance inferred.",
+    "recovery": "Hotspot restored; CoreDevice connected and unlocked; Metro HTTP200; existing signed fixture fingerprint unchanged. No Metro/API restart or fixture regeneration required.",
+    "developmentClientURL": "exp+cvera-stage4e-test://expo-development-client/?url=http%3A%2F%2F172.20.10.2%3A8081",
+    "testAPI": "In-process offline fixture transport; no separate network API/server or production dependency",
+    "procedure": "Keep hotspot on, export via Save to Files, confirm file in Files, then disconnect hotspot and AirDrop from Files; Cvera is no longer needed for transfer.",
+    "ownerBoundary": "Choose and confirm the intended Files destination/recipient. Automation stops before personal Files UI or recipient suggestions.",
+    "existingAcceptance": "Final physical run10 3/3 PASS preserved, unchanged",
+    "handoffSourceSHA256": "84252bceaceeb5020aa33e2ab07e64c85c8cf2ebb63b8fd74a6a3113e3ebdf9c",
+    "observedResult": "PASS: operational navigation helper11, 1/1, zero failures, 23.722 seconds; existing credential Export signed credential control visible. No Files destination selected by automation. Owner subsequently confirmed direct AirDrop succeeded; Files-first remains a prepared fallback, not claimed as executed.",
+    "resultBundle": "/private/tmp/cvera-stage4e-files-handoff-11.xcresult",
+    "receivedArtifact": "Received artifact independently verified; owner clarified direct AirDrop succeeded. Files-first was only a prepared fallback, not executed evidence."
+  },
+  "receivedArtifactEvidence": "native-received-artifact.json",
+  "browserRegressionAfterNativeChanges": "PASS: rebuilt actual Expo web, loopback-only headless Chrome on port8082; native Metro left running; no private infrastructure accessed.",
+  "ownerFeedback": {
+    "recordedAt": "2026-11-28T22:48:35.783698+00:00",
+    "transfer": "Direct native export \u2192 AirDrop \u2192 Mac Downloads; not Files-first",
+    "readability": "Text and controls readable and usable",
+    "workingControls": [
+      "Export signed credential",
+      "View credential",
+      "Back"
+    ],
+    "reportedIssue": "Refresh credential seemed unresponsive, possibly because nothing changed",
+    "disposition": "Functional failure not reproduced: diagnostic12 and final13 assert exactly one successful new GET per Refresh tap. Silent unchanged-data success is a minor UX feedback finding; no unsupported claim about the historical tap.",
+    "futureUXFinding": "Refresh retrieves the issued artifact, not new attestation/issuance or complete current verification. It has no explicit completion acknowledgement when data is unchanged; improve feedback near the control in a later UX increment."
+  },
+  "functionalVsUX": "Functional physical acceptance PASS; guided success does not establish universally intuitive UX. Silent Refresh completion remains a minor finding.",
+  "sourceFingerprintsAtFinalValidation": {
+    "apps/evt-ui-expo/native-support/CveraSceneDelegate.swift": "3cacc01c49a223ed4ae05a5e1853b21ef81d2831318c21f6dcb208de454b46dc",
+    "tests/native/Stage4EDeviceUITests.swift": "b3b9d4908a2d57b2ca264673db0b51916851ec7a9aa4b2399ed6102312bb7095",
+    "apps/evt-ui-expo/plugins/withCveraScene.js": "3478c559da26ce787bfb831c8adc225d2926a56477ab859fb0f5871705bf44cb",
+    "apps/evt-ui-expo/screens/CredentialScreen.tsx": "e07f5866e3118db9dad8d127b2898eeeafc71cd8161cce2bd671c5cad8599dca",
+    "apps/evt-ui-expo/screens/Stage4EDeviceAcceptance.tsx": "778c4df010c4be4e5299ce7b54195a62210353cedbbff315c1e90e1d5bc82644",
+    "tests/stage4e-device.test.ts": "032b06ade3ba07a450d0dcaf77f1b6a12bb2c584523ad1892bd864e69627f9e4",
+    "apps/evt-ui-expo/src/api/credentialNativeExport.ts": "f42ac9528dbc3f352e0b0a8138d624b0969f8a9ccb791a0287ab0d197f31e6dc",
+    "apps/evt-ui-expo/metro.config.js": "c612215e47fe174886ebddbe79e7ee58da2dc1095ab1669d6841a8f5000a183d",
+    "interoperability/stage4e/start-device-metro.py": "75771937f843ab633797c7c0d2c29528dc69858987a18e4a85be22f3e1b0ca75",
+    "apps/evt-ui-expo/src/navigation/RequestorNavigator.tsx": "93fb6a1027c6e3be208258357ffb215e348dba2b3ff887df7ab288bcad17b45a"
+  },
+  "logSHA256": {
+    "cvera-stage4e-physical-final-13.log": "5d279cb2b336076a905369e1f92a85b533759416580ec94dc9e89019a258c38c",
+    "cvera-stage4e-refresh-diagnostic-12.log": "dbd2dfe1718a8062143587ee18c38fb5a934dba9e12cdc168b0dc14bc0bfab93",
+    "cvera-stage4e-final-native-node20.log": "9a1dc0fb157ca815d61b3e7cf3f17268796e79e2cfd417e95026abe61fb25cbc",
+    "cvera-stage4e-physical-final-node20.log": "6ebd3b46bd21b246a7a40ccc38386c52c41f39c55b0ff63904f5983ab0b40254",
+    "cvera-stage4e-physical-final-browser.log": "31c0c1366f28ccd7d6bea68f7060afaf58692ac0351428a064e7907e8863c774"
+  },
+  "screenshots": {
+    "physical-ios-accessibility.png": "bf07a0c4bc9a863f7eefac21e96048a025d569d4e6bbe92e1e3f5b51ad3694ef",
+    "physical-ios-credential.png": "455dab5209af27d49315e26755a1c2fd58d4f19e60556f13095cd91fe113d2b2",
+    "physical-ios-export-accessibility.png": "e9d00d0629f23d8b1db817b4f05d110c5ba56c4de86e9822338a9871d61cd95a",
+    "physical-ios-refresh.png": "f613887ae3fdb3509802409ffa951637f28a12ef96046bce3a9eecdf902900e5",
+    "physical-ios-restored.png": "1915fb370f25b6aaee034ca5292db7621eef656ad04d2d6314dc359b8135141e",
+    "physical-ios-share-cancelled.png": "1dacda248bc0975ba7f6b8d3c5118d0895a71ca2873053e299a1199250e4df1f"
+  }
+}

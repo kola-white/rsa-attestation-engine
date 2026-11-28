@@ -1,7 +1,11 @@
 import "./global.css"; // Must be first import to load env variables
-import { DefaultTheme, DarkTheme, LinkingOptions } from "@react-navigation/native";
+import {
+  DefaultTheme,
+  DarkTheme,
+  LinkingOptions,
+} from "@react-navigation/native";
 import React, { useEffect } from "react";
-import { View, useColorScheme } from "react-native";
+import { View, useColorScheme, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -23,6 +27,9 @@ const linking: LinkingOptions<AuthStackParamList> = {
   },
 };
 
+import { Stage4EDeviceAcceptance } from "@/screens/Stage4EDeviceAcceptance";
+import { PortableLabScreen } from "@/screens/PortableLabScreen";
+
 export default function App() {
   console.log("EVT API BASE URL:", process.env.EXPO_PUBLIC_EVT_API_BASE_URL);
   console.log("KRATOS BASE URL:", process.env.EXPO_PUBLIC_KRATOS_BASE_URL);
@@ -30,7 +37,7 @@ export default function App() {
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(
-      colorScheme === "dark" ? "#000000" : "#ffffff"
+      colorScheme === "dark" ? "#000000" : "#ffffff",
     );
   }, [colorScheme]);
 
@@ -44,14 +51,21 @@ export default function App() {
       >
         <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
 
-        <AuthProvider>
-          <NavigationContainer
-            linking={linking}
-            theme={colorScheme === "dark" ? DarkTheme : DefaultTheme}
-          >            
-            <AppShell />
-          </NavigationContainer>
-        </AuthProvider>
+        {process.env.EXPO_PUBLIC_STAGE4E_DEVICE === "1" ? (
+          <Stage4EDeviceAcceptance />
+        ) : process.env.EXPO_PUBLIC_STAGE4E_LOCAL === "1" &&
+          Platform.OS === "web" ? (
+          <PortableLabScreen />
+        ) : (
+          <AuthProvider>
+            <NavigationContainer
+              linking={linking}
+              theme={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+            >
+              <AppShell />
+            </NavigationContainer>
+          </AuthProvider>
+        )}
       </View>
     </SafeAreaProvider>
   );
