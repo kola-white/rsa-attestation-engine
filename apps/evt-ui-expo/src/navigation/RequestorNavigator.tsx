@@ -24,7 +24,7 @@ export const RequestorNavigator: React.FC = () => {
       <Stack.Screen
         name="Credential"
         component={CredentialScreen}
-        options={{ title: "Your credential" }}
+        options={{ title: "Your credential", headerLargeTitle: false }}
       />
       <Stack.Screen
         name="RequestorHome"

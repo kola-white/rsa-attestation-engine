@@ -27,6 +27,7 @@ const linking: LinkingOptions<AuthStackParamList> = {
   },
 };
 
+import { Stage4EDeviceAcceptance } from "@/screens/Stage4EDeviceAcceptance";
 import { PortableLabScreen } from "@/screens/PortableLabScreen";
 
 export default function App() {
@@ -50,8 +51,10 @@ export default function App() {
       >
         <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
 
-        {process.env.EXPO_PUBLIC_STAGE4E_LOCAL === "1" &&
-        Platform.OS === "web" ? (
+        {process.env.EXPO_PUBLIC_STAGE4E_DEVICE === "1" ? (
+          <Stage4EDeviceAcceptance />
+        ) : process.env.EXPO_PUBLIC_STAGE4E_LOCAL === "1" &&
+          Platform.OS === "web" ? (
           <PortableLabScreen />
         ) : (
           <AuthProvider>

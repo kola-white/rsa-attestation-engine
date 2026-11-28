@@ -17,11 +17,12 @@
       ],
       "expo-secure-store",
       [
-      "expo-local-authentication",
+        "expo-local-authentication",
         {
           "faceIDPermission": "Allow Cvera to use Face ID"
         }
-      ]
+      ],
+      "./plugins/withCveraScene"
     ],
     "newArchEnabled": true,
     "splash": {

@@ -105,10 +105,23 @@
   "productionSemantics": "No backend/DB/issuance/profile/production publisher change; existing UI navigation extended additively",
   "remoteCI": "NOT RUN; no push/PR authorization",
   "limitations": [
-    "Native Share tests exercise actual handler code with mocked native API; not device receipt/OS validation",
+    "Initial native handler-only limitation superseded by actual iPhone acceptance and recipient-byte verification; physical Android and native holder custody remain unclaimed.",
     "Human local verifier is JS engine; independently executable Go/JS agreement separately validated",
     "Fully disclosed credentials remain linkable and authorized recipients can retain content",
     "Local encrypted software key and verifier ledger are not hardware custody/universal recovery/distributed state",
     "No genuine production authority or indefinite offline/lifetime validity claim"
-  ]
+  ],
+  "recordType": "Initial implementation regression evidence; original source hashes retained. Final native/affected follow-up evidence is in physical-device-progress.json.",
+  "physicalFollowup": {
+    "result": "PASS",
+    "sourceParent": "f19bf7491a6a35ebba3733340e81b37207df65e5",
+    "functionalNativeTests": 4,
+    "failed": 0,
+    "node20AffectedTests": 10,
+    "expoTypeScriptDiagnostics": 0,
+    "actualBrowserRegression": "PASS",
+    "receivedArtifact": "native-received-artifact.json",
+    "physicalEvidence": "physical-device-progress.json",
+    "backendRevalidationBasis": "No backend, DB, cryptographic profile, B/C/D verifier or production publisher changes; original backend/interoperability regression remains applicable."
+  }
 }

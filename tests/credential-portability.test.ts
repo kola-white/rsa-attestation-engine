@@ -72,6 +72,12 @@ function exportModule(
   };
   new Function("require", "module", "exports", compiled)(
     (name: string) => {
+      if (name === "./credentialNativeExport")
+        return {
+          shareIOSCredential: () => {
+            throw Error("Use the dedicated iOS file-export test");
+          },
+        };
       assert.equal(name, "react-native");
       return {
         Platform: { OS: platform },
@@ -85,14 +91,14 @@ function exportModule(
 }
 test("native share transmits exact credential, cancellation and failure preserve the source", async () => {
   let seen: unknown;
-  const m = exportModule("ios", async (x) => {
+  const m = exportModule("android", async (x) => {
     seen = x;
     return { action: "shared" };
   });
   assert.equal(await m.exportPortableCredential(raw), "exported");
   assert.deepEqual(seen, { title: "Cvera portable credential", message: raw });
   assert.equal(
-    await exportModule("ios", async () => ({
+    await exportModule("android", async () => ({
       action: "dismissed",
     })).exportPortableCredential(raw),
     "cancelled",

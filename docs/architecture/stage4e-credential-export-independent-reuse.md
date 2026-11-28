@@ -4,8 +4,8 @@ Baseline: `550125e99fa583b6b38c74d5d2d40c40b36b9072` (PR #154).
 Local synthetic implementation only. No push, PR, deployment, genuine issuance,
 production trust activation, database migration or Stage 4F work is authorized.
 See the [individual acceptance evidence](../validation/stage4e/acceptance.json).
-Native physical-device acceptance remains outstanding; implementation completion
-must not be inferred from successful web or isolated cryptographic tests.
+Physical iPhone acceptance is complete within the authorized synthetic scope:
+21/21 local functional criteria PASS. Integration/release closure remains separate.
 
 ## Architecture and reuse
 
@@ -97,9 +97,9 @@ explain that simulated review does not issue a credential.
 
 The view shows issued claim content, issuer/time fields and format while stating
 that issuance is not current verification. **Export signed credential** downloads
-`cvera-credential.sd-jwt` with `application/dc+sd-jwt` on web. Native uses the
-existing React Native share sheet for exact signed text; receiving applications
-may not support this media type. Cancellation, failure and “handed to platform”
+`cvera-credential.sd-jwt` with `application/dc+sd-jwt` on web. iOS uses a private temporary `.sd-jwt` file and the existing React Native share
+sheet, then deletes the temporary file after completion, cancellation or failure.
+Android retains text sharing; receiving applications may not support the format. Cancellation, failure and “handed to platform”
 are distinct. No clipboard automation, AsyncStorage credential persistence or
 private-key sharing is used. A screen summary/PDF is not credential export.
 
@@ -207,16 +207,29 @@ inputs have labels. Actual desktop and390px web browser flows validate preview,
 cancel, authorization, recipient delivery, independent result and replay denial.
 See the [browser record](../validation/stage4e/browser-results.json) and screenshots.
 
-Native access/share handlers are automated-tested. **No physical device has been
-accepted**, and no iOS simulator device is configured in this environment. The
-web viewport is not native acceptance. Remaining device checks: sign in to a local
-synthetic test environment, navigate to an issued credential, inspect correctly,
-export/share exact signed content to a compatible recipient, cancel the share
-sheet, exercise unavailable/error and session-change states, inspect screen-reader
-labels/text contrast and verify the received bytes independently. Native holder
-key custody/presentation is not advertised; the independent holder is the local
-Node20 client. AC-19 remains PARTIAL pending supported-device acceptance. No
-physical-device result is inferred from TypeScript or mocked Share behavior.
+Physical iPhone18ProMax/iOS27.2.1 acceptance is independently recorded under
+Xcode27.2: final four native tests PASS, including original navigation/session/
+error checks, real share cancellation, two-position accessibility and an added
+Refresh GET check. The owner confirmed readable/usable Export, View credential
+and Back controls and direct AirDrop receipt on the Mac. Received signed bytes
+match the original fingerprint, and independent Go/JS agree on signature VALID.
+The unchanged fixture expired during device preparation, so receipt-time temporal
+validity is INVALID and current authority/status UNKNOWN; overall REJECTED is
+correct. Export integrity does not override current-trust policy.
+
+Native key custody/bound presentation is not advertised: the protected independent
+Node20 holder client remains the presentation mechanism. Physical evidence is for
+the authorized iPhone target; Android sharing has handler tests, not physical-device
+acceptance. No simulator/browser result substitutes for this iPhone evidence.
+See the [device runbook](../validation/stage4e/physical-device-runbook.md),
+[actual device evidence](../validation/stage4e/physical-device-progress.json) and
+[received artifact reconciliation](../validation/stage4e/native-received-artifact.json).
+
+The owner reported that Refresh seemed inactive. Targeted and final native tests
+prove one additional successful credential GET per tap. The data is unchanged and
+there is no explicit completion acknowledgement; this is a minor UX finding, not
+a reproduced retrieval failure. A guided successful test does not prove universally
+intuitive UX. Improving completion feedback remains a later UX task.
 
 ## Security and privacy assessment
 
@@ -249,7 +262,7 @@ solved by this bounded increment. Do not expose the loopback adapter to a LAN.
 | [RFC8725](https://www.rfc-editor.org/rfc/rfc8725.html), BCP Feb2020 §§3.1,3.11,3.12 | Algorithm restriction, explicit typing, mutually exclusive validation | Existing B/C/D RS256/type guards and negative suites preserved |
 | [RFC7914](https://www.rfc-editor.org/rfc/rfc7914.html), Informational Aug2016; [Node20 crypto](https://nodejs.org/docs/latest-v20.x/api/crypto.html) | Established KDF/AEAD implementation guidance | scrypt and AES-GCM local encrypted storage; no bespoke cryptographic primitive |
 | [W3C VC2.0](https://www.w3.org/TR/2025/REC-vc-data-model-2.0-20250515/), Recommendation May2025 | Issuer/holder/verifier role and privacy guidance | Distinct actors, consent, full-disclosure/linkability limitations; not a JSON-LD VC format claim |
-| [React Native0.81 Share](https://reactnative.dev/docs/0.81/share) | Platform share success/dismissal behavior | Native handler tests; actual recipient/device behavior remains pending |
+| [React Native0.81 Share](https://reactnative.dev/docs/0.81/share) | Platform share success/dismissal behavior | Native handler tests plus actual iPhone cancellation/direct AirDrop and received-byte verification |
 
 ## Infrastructure readiness and Stage 4F prerequisites
 

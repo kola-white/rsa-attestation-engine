@@ -1,5 +1,5 @@
 {
-  "scope": "Local synthetic implementation acceptance; NOT implementation complete until AC19 passes; NOT integration closure",
+  "scope": "Local synthetic implementation acceptance; IMPLEMENTATION COMPLETE, not integration/release closure",
   "baseline": "550125e99fa583b6b38c74d5d2d40c40b36b9072",
   "criteria": [
     {
@@ -26,7 +26,7 @@
       "criterion": "Authorized holder access/inspection",
       "implementationAndTests": "CredentialScreen, RequestorNavigator, existing Credential handler; browser holder flow",
       "observed": "Actual synthetic holder view and normal backend exact-subject retrieval tests pass",
-      "limitations": "Local web/synthetic scope; native acceptance pending underAC19",
+      "limitations": "Local synthetic web and physical iPhone access/inspection; no genuine production issuance or native wallet claim.",
       "outstanding": null
     },
     {
@@ -44,7 +44,7 @@
       "criterion": "Actual portable signed export",
       "implementationAndTests": "credentialExport.ts; client export; browser exact download",
       "observed": "application/dc+sd-jwt bytes equal retained credential",
-      "limitations": "Native OS/recipient acceptance pending",
+      "limitations": "Actual iOS file export/recipient integrity accepted; Android text-sharing is unit-tested, not physically accepted.",
       "outstanding": null
     },
     {
@@ -166,19 +166,19 @@
     },
     {
       "id": "AC-19",
-      "status": "PARTIAL",
+      "status": "PASS",
       "criterion": "Web/mobile/navigation/accessibility/error behavior",
-      "implementationAndTests": "Actual Chrome desktop/390px web; native export handler tests; type-check; physical checklist in architecture",
-      "observed": "Web and handler tests pass; NO actual physical-device or native recipient acceptance",
-      "limitations": "PARTIAL: execute local synthetic iOS/Android credential inspection/share/cancel/error/session/accessibility checks on intended supported devices; do not infer from browser or mocks",
-      "outstanding": "Physical-device local synthetic acceptance required"
+      "implementationAndTests": "Final physical iPhone18ProMax/iOS27.2.1 run13: 4/4 PASS, zero failures/skips; two-position five-category accessibility; native-received-artifact.json; six actual app screenshots; owner confirmation; isolated Node20 10 tests and Expo0",
+      "observed": "Actual native navigation/inspection, account-switch/sign-out denial, unavailable/share-error states, real OS cancellation and Refresh GET PASS. Owner confirmed readable/usable Export, View and Back and successful direct AirDrop. Received artifact exactly matches original SHA256; Go/JS agree on signature VALID and fail-closed current-trust rejection for expired/aged fixture. Visual title-overlap defect corrected and revalidated.",
+      "limitations": "Physical acceptance covers the authorized iPhone target. Android text-share handler unit-tested; no physical Android or universal platform acceptance claimed. Native holder-key custody/presentation is not implemented; the independent protected holder client remains the supported presentation mechanism. Silent Refresh completion is a minor UX finding, with actual retrieval verified.",
+      "outstanding": null
     },
     {
       "id": "AC-20",
       "status": "PASS",
       "criterion": "Applicable regression/build/quality",
       "implementationAndTests": "regression-results.json and per-test artifacts",
-      "observed": "559 Go tests/subtests,race,vet,build,Node20 48+4+4,37 workflow checks,Expo0,Mermaid rendered,Git integrity pass",
+      "observed": "559 Go tests/subtests,race,vet,build,Node20 48+4+4,37 workflow checks,Expo0,Mermaid rendered,Git integrity pass; final native run13 4/4 PASS; Node20 client48 +reviewUI4 +credential/native-config10; Expo0; Chrome loopback regression PASS; see physical-device-progress.json",
       "limitations": "Remote CI intentionally not run; device-specific scope tracked inAC19",
       "outstanding": null
     },
@@ -192,11 +192,13 @@
       "outstanding": null
     }
   ],
-  "passed": 20,
-  "partial": 1,
+  "passed": 21,
+  "partial": 0,
   "failed": 0,
   "blocked": 0,
-  "disposition": "CONDITIONAL; local engineering complete for review, mandatory mobile acceptance outstanding; do not declare Stage4E implementation complete or DONE DONE",
+  "disposition": "Stage4E implementation complete: 21/21 functional criteria PASS within authorized scope. NOT DONE DONE; integration authorization required.",
   "integration": "Not authorized; no push, PR, merge or deployment",
-  "nextAction": "Owner-supported physical-device acceptance in a local synthetic test environment; no production mutation required"
+  "nextAction": "Await separate remote integration authorization. No push, PR, merge, deployment, genuine activation or Stage4F.",
+  "updatedAt": "2026-11-28T22:54:52.040418+00:00",
+  "physicalEvidence": "physical-device-progress.json"
 }

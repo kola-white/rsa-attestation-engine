@@ -8,6 +8,11 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { serve } from "./server.mjs";
+// Keep physical Metro running while independently validating the web build.
+const webPort = Number(process.env.CVERA_WEB_TEST_PORT || "8081");
+if (!Number.isInteger(webPort) || webPort < 1024 || webPort > 65535)
+  throw Error("Invalid local web test port");
+const webOrigin = `http://127.0.0.1:${webPort}`;
 const root = path.resolve(import.meta.dirname, "../.."),
   dir = fs.mkdtempSync("/private/tmp/cvera-stage4e-browser-");
 fs.chmodSync(dir, 0o700);
@@ -62,7 +67,7 @@ const adapter = await serve({
   directory: dir,
   vault: f("holder.vault"),
   passphrase: pass,
-  origin: "http://127.0.0.1:8081",
+  origin: webOrigin,
 });
 const web = process.env.CVERA_EXPO_WEB_DIRECTORY;
 if (!web) throw Error("Build local Expo web and set CVERA_EXPO_WEB_DIRECTORY");
@@ -91,7 +96,7 @@ const staticServer = createServer((req, res) => {
     res.end();
   }
 });
-await new Promise((r) => staticServer.listen(8081, "127.0.0.1", r));
+await new Promise((r) => staticServer.listen(webPort, "127.0.0.1", r));
 const browser = await puppeteer.launch({
   executablePath: process.env.CVERA_CHROME_EXECUTABLE,
   headless: true,
@@ -127,7 +132,7 @@ const wait = async (text) =>
   page.waitForFunction((t) => document.body.innerText.includes(t), {}, text);
 try {
   await page.setViewport({ width: 1280, height: 900 });
-  await page.goto("http://127.0.0.1:8081");
+  await page.goto(webOrigin);
   await wait("Portable credentials");
   await page.type('input[aria-label="Local adapter address"]', adapter.url);
   await page.type(

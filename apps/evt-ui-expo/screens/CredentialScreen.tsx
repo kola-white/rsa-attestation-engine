@@ -70,6 +70,7 @@ function CredentialSession({
   }, [accessToken, user?.id, route.params.request_id, revision]);
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         padding: 24,
         gap: 16,
@@ -106,6 +107,13 @@ function CredentialSession({
           </Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Export signed credential"
+            style={{
+              minHeight: 48,
+              padding: 12,
+              backgroundColor: "#e0f2fe",
+              borderRadius: 8,
+            }}
             disabled={busy}
             onPress={() => {
               setBusy(true);
@@ -129,6 +137,13 @@ function CredentialSession({
       ) : null}
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Refresh credential"
+        style={{
+          minHeight: 48,
+          padding: 12,
+          backgroundColor: "#e0f2fe",
+          borderRadius: 8,
+        }}
         onPress={() => setRevision((x) => x + 1)}
       >
         <Text>Refresh credential</Text>

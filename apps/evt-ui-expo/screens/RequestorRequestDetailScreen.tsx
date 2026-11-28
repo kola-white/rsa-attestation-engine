@@ -365,7 +365,7 @@ export const RequestorRequestDetailScreen: React.FC = () => {
           </Text>
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Credential", {request_id})}><Text className="text-sky-500 mt-4">View issued credential</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="View issued credential" style={{minHeight:48,justifyContent:"center"}} onPress={() => navigation.navigate("Credential", {request_id})}><Text className="text-sky-500 mt-4">View issued credential</Text></Pressable>
 
         {storedClaim !== null && loadedFor.current === requestIdentity ? <RequestorReviewOutcomes
           data={reviewState?.identity === requestIdentity && reviewState.data?.requestVersion === expectedVersion ? reviewState.data : null}

@@ -1,3 +1,4 @@
+import { shareIOSCredential } from "./credentialNativeExport";
 import { Platform, Share } from "react-native";
 // Explicit export only. No clipboard, telemetry, AsyncStorage or private key.
 export async function exportPortableCredential(
@@ -18,6 +19,9 @@ export async function exportPortableCredential(
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return "exported";
+  }
+  if (Platform.OS === "ios") {
+    return shareIOSCredential(raw);
   }
   const r = await Share.share({
     title: "Cvera portable credential",
