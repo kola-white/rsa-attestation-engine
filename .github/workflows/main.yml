@@ -47,6 +47,7 @@ jobs:
           mkdir -p .ci-evidence
           npm run test:ci 2>&1 | tee .ci-evidence/node-tests.txt
           npm run test:requestor-review-ui 2>&1 | tee .ci-evidence/requestor-review-ui-tests.txt
+          npm run test:credential-ui
           npm run typecheck:expo
 
       - name: Set up Go
@@ -88,6 +89,16 @@ jobs:
         with:
           name: stage4d-trust-${{ github.sha }}
           path: .ci-evidence/stage4d-interoperability.json
+          if-no-files-found: error
+
+      - name: Verify independent credential retention and reuse on isolated Node 20
+        run: python3 interoperability/stage4e/run.py --isolated --output .ci-evidence/stage4e-reuse.json
+
+      - name: Preserve independent reuse evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage4e-reuse-${{ github.sha }}
+          path: .ci-evidence/stage4e-reuse.json
           if-no-files-found: error
 
       - name: Verify bounded issuance release and acceptance tooling

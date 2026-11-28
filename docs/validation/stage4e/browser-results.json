@@ -1,0 +1,23 @@
+{
+  "result": "PASS",
+  "method": "Actual Expo web build; Chrome headless; requests restricted to loopback; dotenv disabled",
+  "checks": [
+    "holder access",
+    "actual signed-file download byte equality",
+    "authenticated request and full disclosure preview",
+    "decline no disclosure",
+    "explicit authorization",
+    "actual presentation delivery",
+    "accountless verifier result",
+    "replay denied",
+    "390px responsive no horizontal overflow",
+    "labeled buttons >=44px",
+    "no browser runtime errors"
+  ],
+  "screenshots": [
+    "web-holder-desktop.png",
+    "web-verifier-desktop.png",
+    "web-verifier-mobile-width.png"
+  ],
+  "nativePhysical": "NOT EXECUTED; browser viewport is not native-device acceptance"
+}

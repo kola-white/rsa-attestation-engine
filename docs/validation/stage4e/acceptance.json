@@ -1,0 +1,202 @@
+{
+  "scope": "Local synthetic implementation acceptance; NOT implementation complete until AC19 passes; NOT integration closure",
+  "baseline": "550125e99fa583b6b38c74d5d2d40c40b36b9072",
+  "criteria": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "criterion": "Predecessor compatibility",
+      "implementationAndTests": "Unchanged B/C/D verification engines; isolated stage4b/4c/4d-regression.json",
+      "observed": "39/84;75/156;98/220 plus16 distribution checks pass",
+      "limitations": "No production semantics changed",
+      "outstanding": null
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "criterion": "Standards and profiles",
+      "implementationAndTests": "Architecture normative table and ADR012; existing pinned C/D guards",
+      "observed": "RFC9901,VC18,OpenID4VP final,status21,JOSE/BCP traced; no upgrade",
+      "limitations": "Bounded file transport, not full OpenID4VP conformance",
+      "outstanding": null
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "criterion": "Authorized holder access/inspection",
+      "implementationAndTests": "CredentialScreen, RequestorNavigator, existing Credential handler; browser holder flow",
+      "observed": "Actual synthetic holder view and normal backend exact-subject retrieval tests pass",
+      "limitations": "Local web/synthetic scope; native acceptance pending underAC19",
+      "outstanding": null
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "criterion": "Unauthorized/cross-holder access denied",
+      "implementationAndTests": "Existing TestEvidence issuance export ownership checks; new capability and fetch tests",
+      "observed": "Cross-holder404/inactive404,invalid capability401,verifier capability403 pass",
+      "limitations": "Local capabilities are not production onboarding",
+      "outstanding": null
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "criterion": "Actual portable signed export",
+      "implementationAndTests": "credentialExport.ts; client export; browser exact download",
+      "observed": "application/dc+sd-jwt bytes equal retained credential",
+      "limitations": "Native OS/recipient acceptance pending",
+      "outstanding": null
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "criterion": "Integrity and retained reuse",
+      "implementationAndTests": "vault/client/CLI; one-attestation-one-issuance-exact-retention; browser download",
+      "observed": "Same signed bytes retained/exported and used by separate holder sessions",
+      "limitations": "Encrypted key must be retained separately",
+      "outstanding": null
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "criterion": "Independent holder possession/use",
+      "implementationAndTests": "Network-disabled separate holder sessions and keyless verifier container",
+      "observed": "Holder vault/public inputs only; no issuer key/API/database/account",
+      "limitations": "Software Node20 holder; not native custody or universal recovery",
+      "outstanding": null
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "criterion": "Authenticated request exchange",
+      "implementationAndTests": "request.mjs, client context/preview; verifier-owned-key-fresh-request-default-deny",
+      "observed": "Distinct signed requests and public-key possession; default authorization denied",
+      "limitations": "Out-of-band verifier authentication/key pinning required",
+      "outstanding": null
+    },
+    {
+      "id": "AC-09",
+      "status": "PASS",
+      "criterion": "Authentication/authorization precede release",
+      "implementationAndTests": "Existing C authorize; client.preview/release and unknown/unauthorized tests",
+      "observed": "Denied requests return no protected presentation",
+      "limitations": "Synthetic explicitly trusted registry only",
+      "outstanding": null
+    },
+    {
+      "id": "AC-10",
+      "status": "PASS",
+      "criterion": "Actual disclosure and bound explicit consent",
+      "implementationAndTests": "client preview ID, release recheck, browser authorize/cancel",
+      "observed": "Entire actual claims previewed; changed scope/context or missing consent denied",
+      "limitations": "Fully disclosed; recipient may retain content",
+      "outstanding": null
+    },
+    {
+      "id": "AC-11",
+      "status": "PASS",
+      "criterion": "Adversarial presentation rejection",
+      "implementationAndTests": "New wrong-key/copy/cross-verifier/cancel tests and existing C75 cases",
+      "observed": "Audience/challenge/time/replay/tamper/malformed guards pass",
+      "limitations": "Local state model; distributed replay remains deferred",
+      "outstanding": null
+    },
+    {
+      "id": "AC-12",
+      "status": "PASS",
+      "criterion": "One credential to two verifiers",
+      "implementationAndTests": "Two independent holder sessions and distinct fingerprints",
+      "observed": "One attestation/issuance,unchanged credential,two distinct valid presentations",
+      "limitations": "Synthetic authority only",
+      "outstanding": null
+    },
+    {
+      "id": "AC-13",
+      "status": "PASS",
+      "criterion": "Independent Go/JS agreement and Node20",
+      "implementationAndTests": "independent-reuse.json plus verify-run.mjs isolated container",
+      "observed": "Six matching evaluations: A,B,revoked; Node20.20.2 keyless process",
+      "limitations": "No account/private infrastructure/private keys in verifier",
+      "outstanding": null
+    },
+    {
+      "id": "AC-14",
+      "status": "PASS",
+      "criterion": "Human-facing independent verifier",
+      "implementationAndTests": "PortableLabScreen,report.mjs,local verifier capability",
+      "observed": "Actual browser verified presentation and replay denial without reviewer account",
+      "limitations": "Local synthetic interface,not a deployed public verifier service",
+      "outstanding": null
+    },
+    {
+      "id": "AC-15",
+      "status": "PASS",
+      "criterion": "Accurate human/machine outcomes",
+      "implementationAndTests": "report.mjs; negative explanation and contradictory aggregate tests",
+      "observed": "Distinct constituents; actionable UNKNOWN/UNAVAILABLE/STALE/INVALID/REVOKED/INDETERMINATE; no false positive",
+      "limitations": "Existing machine codes unchanged",
+      "outstanding": null
+    },
+    {
+      "id": "AC-16",
+      "status": "PASS",
+      "criterion": "Revocation without reissuance",
+      "implementationAndTests": "seed authenticated signed status update; independent Go/JS test",
+      "observed": "GOOD,GOOD,REVOKED while all three signature checks VALID; original bytes unchanged",
+      "limitations": "Not genuine production lifecycle assurance",
+      "outstanding": null
+    },
+    {
+      "id": "AC-17",
+      "status": "PASS",
+      "criterion": "Trust freshness/cache/rollback preserved",
+      "implementationAndTests": "Unchanged D engine and16 distribution cases; retained-state-rejects-old-good-after-known-revocation",
+      "observed": "900 inclusive and inherited negative vectors pass; known old GOOD denied across verifier invocations",
+      "limitations": "First-contact/restart requires independently retained trusted floors; no absolute rollback guarantee",
+      "outstanding": null
+    },
+    {
+      "id": "AC-18",
+      "status": "PASS",
+      "criterion": "Privacy,key isolation,synthetic boundaries",
+      "implementationAndTests": "vault encrypted storage,permission/tamper tests; isolated holder/verifier and CORS/query tests",
+      "observed": "No raw private key export; separate local capabilities; no private evidence/network index queries",
+      "limitations": "Host compromise,weak passphrase and stable credential linkability remain",
+      "outstanding": null
+    },
+    {
+      "id": "AC-19",
+      "status": "PARTIAL",
+      "criterion": "Web/mobile/navigation/accessibility/error behavior",
+      "implementationAndTests": "Actual Chrome desktop/390px web; native export handler tests; type-check; physical checklist in architecture",
+      "observed": "Web and handler tests pass; NO actual physical-device or native recipient acceptance",
+      "limitations": "PARTIAL: execute local synthetic iOS/Android credential inspection/share/cancel/error/session/accessibility checks on intended supported devices; do not infer from browser or mocks",
+      "outstanding": "Physical-device local synthetic acceptance required"
+    },
+    {
+      "id": "AC-20",
+      "status": "PASS",
+      "criterion": "Applicable regression/build/quality",
+      "implementationAndTests": "regression-results.json and per-test artifacts",
+      "observed": "559 Go tests/subtests,race,vet,build,Node20 48+4+4,37 workflow checks,Expo0,Mermaid rendered,Git integrity pass",
+      "limitations": "Remote CI intentionally not run; device-specific scope tracked inAC19",
+      "outstanding": null
+    },
+    {
+      "id": "AC-21",
+      "status": "PASS",
+      "criterion": "Durable documentation and readiness",
+      "implementationAndTests": "Architecture,ADR012,client runbook,Mermaid,visual evidence,acceptance and regression records",
+      "observed": "Traceability,UX,outcome mapping,threat model and managed-PG/Stage4F prerequisites recorded",
+      "limitations": "No procurement/migration/genuine activation; Stage4F not commenced",
+      "outstanding": null
+    }
+  ],
+  "passed": 20,
+  "partial": 1,
+  "failed": 0,
+  "blocked": 0,
+  "disposition": "CONDITIONAL; local engineering complete for review, mandatory mobile acceptance outstanding; do not declare Stage4E implementation complete or DONE DONE",
+  "integration": "Not authorized; no push, PR, merge or deployment",
+  "nextAction": "Owner-supported physical-device acceptance in a local synthetic test environment; no production mutation required"
+}

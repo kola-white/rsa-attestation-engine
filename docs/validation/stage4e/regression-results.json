@@ -1,0 +1,114 @@
+{
+  "recordedAt": "2026-11-28T16:00:28.906381+00:00",
+  "baseline": "550125e99fa583b6b38c74d5d2d40c40b36b9072",
+  "scope": "Local synthetic engineering; no remote integration or production access",
+  "Go": {
+    "testsIncludingSubtests": 559,
+    "topLevel": 254,
+    "failed": 0,
+    "skipped": 0,
+    "toolchain": "1.26.10",
+    "database": "PostgreSQL16, isolated tmpfs without production volumes, loopback only"
+  },
+  "race": "PASS: portabletrust/holderpresentation/portableverify",
+  "vet": "PASS",
+  "APIBuild": "PASS",
+  "Node20": {
+    "clientTests": 48,
+    "existingUITests": 4,
+    "newCredentialTests": 4,
+    "workflowSecurityChecks": 37,
+    "ExpoTypeScriptDiagnostics": 0,
+    "sourceSnapshot": "Read-only, no dotenv, locked isolated Linux dependencies; network none; ephemeral /tmp"
+  },
+  "interoperability": {
+    "Stage4B": "39 vectors /84 evaluations",
+    "Stage4C": "75 scenarios /156 evaluations",
+    "Stage4D": "98 scenarios /220 evaluations,16 distribution checks",
+    "Stage4E": "37 checks; two retained holder sessions; 6 matching Go/JS evaluations; independently repeated in isolated Node20"
+  },
+  "browser": {
+    "result": "PASS",
+    "method": "Actual Expo web build; Chrome headless; requests restricted to loopback; dotenv disabled",
+    "checks": [
+      "holder access",
+      "actual signed-file download byte equality",
+      "authenticated request and full disclosure preview",
+      "decline no disclosure",
+      "explicit authorization",
+      "actual presentation delivery",
+      "accountless verifier result",
+      "replay denied",
+      "390px responsive no horizontal overflow",
+      "labeled buttons >=44px",
+      "no browser runtime errors"
+    ],
+    "screenshots": [
+      "web-holder-desktop.png",
+      "web-verifier-desktop.png",
+      "web-verifier-mobile-width.png"
+    ],
+    "nativePhysical": "NOT EXECUTED; browser viewport is not native-device acceptance"
+  },
+  "Mermaid": {
+    "diagrams": 1,
+    "localRendered": "PASS; CLI12.2.0 with Chrome; visually inspected",
+    "sourceSHA256": "b6c135d22868f5974c6e85f5220716a2097801f7dca8f06748518a4519f4781b",
+    "renderSHA256": "682c05894fed0de9361d2ba24214b73d5498fc5e9fd9ac60b36984cafc5a1772",
+    "GitHubPreview": "Not accessed; no push authorized"
+  },
+  "nativePhysicalDevice": "NOT EXECUTED; no configured simulator or attached accepted physical device; AC19 PARTIAL",
+  "quality": {
+    "syntax": "PASS",
+    "privacyScan": "PASS: no private keys or raw new signed JWTs in text fixtures",
+    "localLinks": "PASS",
+    "gitDiffCheck": "PASS",
+    "gitFsck": "PASS"
+  },
+  "sourceSHA256": {
+    ".github/workflows/main.yml": "59b8c0580f59f1a27a71ffa374522611c4a5fd2a03339bea323f2bb6d3c2e349",
+    "apps/evt-ui-expo/App.tsx": "f029c45d974e900644ac91398bab9a4b2cacf7e7dcae692a031a785aa58e4f02",
+    "apps/evt-ui-expo/screens/CredentialScreen.tsx": "342836f558597f9d340da326655b6aba3cb7d68c75f3c4a9fb468059d24e24a6",
+    "apps/evt-ui-expo/screens/PortableLabScreen.tsx": "ac1254ad225bb72e8b52f51cae2553c2a5b146bf2bbc1ea094f62eca15e0e006",
+    "apps/evt-ui-expo/screens/RequestorRequestDetailScreen.tsx": "9156eef9d521c6ed6de47085f23754f9e6a5244c6a97f8901bfbefd03320cb26",
+    "apps/evt-ui-expo/src/api/credential.ts": "2b8c78a993867b8babda2ee83777b1a1df7fa523f2b53544eab00adaf3634d77",
+    "apps/evt-ui-expo/src/api/credentialExport.ts": "82a0633c64962002b14c276d4d294d50add6855527111500426e5fa3b9d6ca28",
+    "apps/evt-ui-expo/src/navigation/RequestorNavigator.tsx": "06eafba1d832d17a499a2fcd4dc04b2900b01ccf37e90b575ef6e909ebb82817",
+    "apps/evt-ui-expo/src/navigation/requestorTypes.ts": "7035f985af0ceae848cab65f3d12cc468037828eef7781c63dc4075d89e68d46",
+    "docs/architecture/adr/012-local-holder-retention-and-file-presentation.md": "63a2e9ff678ca68b8f6a2203758350b7a4a98e6aaffd026eea7547e55eafaf45",
+    "docs/architecture/stage4d-portable-trust-status.md": "0a7bbf9446c0eddf3e9c58a1ee985965c12d3173a948cdf0b6fbae8e71241a5f",
+    "docs/architecture/stage4e-credential-export-independent-reuse.md": "a0d6f3b1bea0043b0f5458cc95f5cf5cd8dff998325613b145b253f632419e1f",
+    "interoperability/stage4e/README.md": "9f4403cfaa95069418d5ac23bb952fa7601f303dc05645f942459be3edef6239",
+    "interoperability/stage4e/browser.mjs": "1cb783f44484e58904e430e8bba795cda99ecebfdbe4e7cd2610a633c539e5d4",
+    "interoperability/stage4e/cli.mjs": "f4105ddf8080f8cb51edd704d2061622ae9d640b63b5199cd17b0138242176ff",
+    "interoperability/stage4e/client.mjs": "9f49bef3c63d6898384101683511030d61e1facd47a7fb71a018bb1e605f8bd6",
+    "interoperability/stage4e/demo.mjs": "f60745246005b152f10bb84c9007df06f3c1382cf82076432300c9e9eff9731f",
+    "interoperability/stage4e/holder-run.mjs": "6d7777a37b66e26244c496af3a78e5e8047d7d5f1cca8dee5bfa70137e8ae1d7",
+    "interoperability/stage4e/report.mjs": "b887edc6fccb411a82033f4235b79798cad178b3a3d81918c23ad3003ce0cf71",
+    "interoperability/stage4e/request.mjs": "db2969e4b7fdc33e4b4b73e3581eb26cd9365837c40b162d5e567099ac74e6e7",
+    "interoperability/stage4e/run.py": "fea0f398d69c93b54ad7478749a186ecec7071df3b7f984afc6ef8fd4e7b6fe9",
+    "interoperability/stage4e/seed.mjs": "69ffc35ab98888bece2dd39cc83f35b83bb1b0a79827da1c88d445d5eac3de5d",
+    "interoperability/stage4e/server.mjs": "f2e496b9c82bc4ca654c992a700cd92aff48631bf673644e5a0c1cf281d6bc90",
+    "interoperability/stage4e/session.mjs": "b70f240d8219d7ea9a8ac0a39712a7ced7bafbbb7695d6430e812d3ab9105e0c",
+    "interoperability/stage4e/test.mjs": "99c2f8ecc799bae8700edd4390b8f21942ef907f15726d6699591a4b5e11cc14",
+    "interoperability/stage4e/vault.mjs": "4afbf0e3c12c83fccdab20fbf034f8cacade13496aa7b2bf4aa186681bfc0d2c",
+    "interoperability/stage4e/verify-run.mjs": "7f1704a2f93918d4ffb70fd58589f858d73f0c7f9a7b7ce7d15d21e8d001f619",
+    "package.json": "494dd80f0414c4558460ba8ef34a959831be46a081298b97b214ded35267bce6",
+    "tests/credential-portability.test.ts": "6ec4d672d3024ed60463d70e23cf59a00839b16a651f4c913e0bd6c0eebb5042"
+  },
+  "logSHA256": {
+    "cvera-stage4e-node20-final.log": "010fe6b87c619c4b0780037875e4e6119ea9d6d9e5a03a120897c7d17795b39e",
+    "cvera-stage4e-go-tests.jsonl": "d07ab971199c29675f80e4a40ba7f9b692a4c3a1ad186a494dbc547dcbe229e8",
+    "cvera-stage4e-race.log": "9274415f402b2f9dd25ced56157494cbbd4d838973dab4205c789ee58e45bfab",
+    "cvera-stage4e-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "productionSemantics": "No backend/DB/issuance/profile/production publisher change; existing UI navigation extended additively",
+  "remoteCI": "NOT RUN; no push/PR authorization",
+  "limitations": [
+    "Native Share tests exercise actual handler code with mocked native API; not device receipt/OS validation",
+    "Human local verifier is JS engine; independently executable Go/JS agreement separately validated",
+    "Fully disclosed credentials remain linkable and authorized recipients can retain content",
+    "Local encrypted software key and verifier ledger are not hardware custody/universal recovery/distributed state",
+    "No genuine production authority or indefinite offline/lifetime validity claim"
+  ]
+}

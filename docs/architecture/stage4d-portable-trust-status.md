@@ -330,6 +330,8 @@ acceptance and rendering validation. Fixtures are generated at runtime; new JWTs
 and private keys are not tracked. Remote integration and release results are recorded in the integration PR closure;
 these local artifacts precede that phase.
 
+See the [Stage 4E holder retention and reuse implementation](stage4e-credential-export-independent-reuse.md) for the additive local client and UX boundary.
+
 Before genuine use, separately authorize: public organizational scope publication,
 anchor provenance, accepted projection/export completeness, status-index allocation
 and durable uniqueness, status lifecycle write authorization, signer custody,
