@@ -116,8 +116,11 @@ cd ../..
 CVERA_EXPO_WEB_DIRECTORY=/private/tmp/cvera-stage4e-web CVERA_PUPPETEER_MODULE=/absolute/path/to/puppeteer/lib/puppeteer/puppeteer.js CVERA_CHROME_EXECUTABLE='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node interoperability/stage4e/browser.mjs
 ```
 
-The browser test needs local port8081 free. It runs a local adapter and static
-server, closes them on exit, and uses only synthetic data. Browser width is not
-native-device testing. Physical iOS/Android sharing, accessibility and receiving
-application acceptance remain pending. Native holder custody is not implemented.
+The browser test uses local port8081 by default; set `CVERA_WEB_TEST_PORT=8082`
+to keep native Metro running independently. It closes its adapter/static server
+on exit and uses only synthetic data. Browser width is not native acceptance.
+Physical iPhone sharing, cancellation, accessibility, Refresh retrieval and
+received-artifact integrity passed; see the [device evidence](../../docs/validation/stage4e/physical-device-progress.json).
+Physical Android acceptance is not claimed. Native holder-key custody remains
+outside the implemented mobile surface.
 See the [architecture and acceptance boundaries](../../docs/architecture/stage4e-credential-export-independent-reuse.md).
