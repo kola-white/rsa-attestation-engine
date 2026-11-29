@@ -53,7 +53,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.11'
           cache-dependency-path: apps/evt-api-go/go.sum
 
       - name: Run Go tests
@@ -99,6 +99,16 @@ jobs:
         with:
           name: stage4e-reuse-${{ github.sha }}
           path: .ci-evidence/stage4e-reuse.json
+          if-no-files-found: error
+
+      - name: Verify local synthetic MCP integration on isolated Node 20
+        run: python3 interoperability/mcp01/run.py --output .ci-evidence/mcp01-integration.json
+
+      - name: Preserve independent MCP acceptance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp01-integration-${{ github.sha }}
+          path: .ci-evidence/mcp01-integration.json
           if-no-files-found: error
 
       - name: Verify bounded issuance release and acceptance tooling
@@ -150,7 +160,7 @@ jobs:
           import json
           from pathlib import Path
           build = Path(".ci-evidence/go-release-build.txt").read_text()
-          if "go1.26.10" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
+          if "go1.26.11" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
               raise SystemExit("Unexpected release compiler or target")
           raw = Path(".ci-evidence/go-release-vuln.json").read_text()
           decoder = json.JSONDecoder()
@@ -163,12 +173,12 @@ jobs:
               if "config" in value:
                   binary_scan = value["config"].get("scan_mode") == "binary"
               if "SBOM" in value:
-                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.10"
+                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.11"
               if "finding" in value:
                   findings.add(value["finding"]["osv"])
           if not binary_scan or not binary_sbom:
               raise SystemExit("Missing or unexpected binary scan metadata")
-          blocked = findings & {"GO-2026-6611", "GO-2026-6809"}
+          blocked = findings & {"GO-2026-6611", "GO-2026-6809", "GO-2026-6859"}
           if blocked:
               raise SystemExit("Unfixed release findings: " + ", ".join(sorted(blocked)))
           print("Targeted release fixes verified; remaining advisories require documented dispositions:", sorted(findings))
@@ -216,7 +226,7 @@ jobs:
               result: "passed"
             },
             go: {
-              version_contract: "1.26.10",
+              version_contract: "1.26.11",
               command: "go test ./... -count=1 -timeout=120s",
               result: "passed"
             },

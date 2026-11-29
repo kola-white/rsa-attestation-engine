@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(prefix='cvera-stage4e-')as d:
   (runtime/n).mkdir()
   for f in files:shutil.copy2(ROOT/'interoperability'/n/f,runtime/n/f)
  (runtime/'node_modules').mkdir();shutil.copytree(ROOT/'node_modules/jose',runtime/'node_modules/jose')
- env={**os.environ,'GOTOOLCHAIN':'go1.26.10','CGO_ENABLED':'0'}
+ env={**os.environ,'GOTOOLCHAIN':'go1.26.11','CGO_ENABLED':'0'}
  run(['go','build','-trimpath','-o',str(stage/'native-go'),'./cmd/trust-verify'],cwd=ROOT/'apps/evt-api-go',env=env)
  result=json.loads(capture(['node',str(ROOT/'interoperability/stage4e/test.mjs'),str(stage/'private'),str(stage/'native-go')]+(['--isolated']if a.isolated else []),env={**os.environ,'CVERA_STAGE4E_RUNTIME':str(runtime)}))
  if a.isolated:

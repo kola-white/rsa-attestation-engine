@@ -11,7 +11,7 @@ def run(cmd,**kw):return subprocess.run(cmd,check=True,text=True,**kw)
 def capture(cmd,**kw):return subprocess.check_output(cmd,text=True,**kw)
 with tempfile.TemporaryDirectory(prefix='cvera-stage4b-') as d:
  stage=pathlib.Path(d);stage.chmod(0o755)
- env={**os.environ,'GOTOOLCHAIN':'go1.26.10','CGO_ENABLED':'0'}
+ env={**os.environ,'GOTOOLCHAIN':'go1.26.11','CGO_ENABLED':'0'}
  arch=None;image=None
  if args.isolated:
   image=json.loads(capture(['docker','image','inspect',args.node_image]))[0]

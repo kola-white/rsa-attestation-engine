@@ -1,7 +1,7 @@
 # Stage 4C synthetic reciprocal interoperability
 
 Run `python3 interoperability/stage4c/run.py --isolated` from the repository root.
-Requires existing locked npm dependencies, Go 1.26.10, Docker and `node:20`.
+Requires existing locked npm dependencies, Go 1.26.11, Docker and `node:20`.
 `npm run test:presentation` runs natively; it does not establish network isolation.
 
 `generate.mjs` creates ephemeral keys, one successful holder-bound issuance,

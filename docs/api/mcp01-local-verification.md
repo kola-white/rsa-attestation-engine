@@ -259,9 +259,9 @@ No cryptographic/profile update is introduced.
 Build this command with the documented patched Go1.26.11 toolchain. The complete
 govulncheck JSON stream identifies GO-2026-6859 in Go1.26.10; its HTTP-server
 preconditions are not exposed by this stdio adapter, but the supported local build
-uses the fixed toolchain rather than claiming the finding is absent. MCP-01 does
-not change the existing production CI/API toolchain pin. Reconcile that pin before
-integration under the next authorization. Existing shared pgx module/package
+uses the fixed toolchain rather than claiming the finding is absent. The separately authorized integration reconciles the CI/API Docker builder and
+release provenance checks to Go1.26.11. Actual remote CI and deployment outcomes
+are recorded in the integration PR closure. Existing shared pgx module/package
 advisories are retained in the validation record; they are not called by this MCP
 command and have not been declared resolved for the database-backed application.
 

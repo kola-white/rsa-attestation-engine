@@ -55,8 +55,9 @@ JSON lines. The final record decodes the entire stream and classifies function
 traces separately from module/package findings. Go1.26.10 reported GO-2026-6859;
 the MCP runner and documented build use patched Go1.26.11. Shared pgx advisories
 remain recorded as non-called by this command, not waived for other applications.
-Existing CI/production pins were not changed; their reconciliation is an
-integration prerequisite, not an automatic production operation.
+The separately authorized integration reconciles active toolchain pins. See
+[integration review](integration-review.md) for baseline/candidate advisory
+applicability and the PR closure for actual remote/release outcomes.
 
 The architecture diagram in the [quickstart and contract](../../api/mcp01-local-verification.md)
 was rendered locally with the installed Mermaid CLI and Chrome. GitHub preview
