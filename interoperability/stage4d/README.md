@@ -1,7 +1,7 @@
 # Stage 4D portable trust and status interoperability
 
 Run `python3 interoperability/stage4d/run.py --isolated` from the repository root.
-Requires existing locked npm dependencies, Go 1.26.10, Docker and cached `node:20`.
+Requires existing locked npm dependencies, Go 1.26.11, Docker and cached `node:20`.
 The native mode uses a synthetic loopback distribution server; it does not establish
 network isolation.
 

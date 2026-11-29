@@ -2,7 +2,7 @@
 
 Synthetic local engineering only. Existing pinned Stage4B/C/D engines are reused.
 No production service, genuine authority, account or private Cvera API is needed.
-Node20, locked root dependencies, Go1.26.10 and Docker with cached `node:20` are
+Node20, locked root dependencies, Go1.26.11 and Docker with cached `node:20` are
 required for isolated validation. Never put keys, passphrases or raw credentials
 in tracked fixtures or command-line arguments.
 

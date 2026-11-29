@@ -1,0 +1,86 @@
+{
+  "increment": "MCP-01",
+  "disposition": "Local synthetic implementation accepted; no remote/commercial activation",
+  "baseline": "863f60bdb51c4982d5e2d60401451410f3865476",
+  "criteria": [
+    {
+      "id": "MCP-AC01",
+      "status": "PASS",
+      "criterion": "Protocol compatibility",
+      "observed": "Official GoSDK1.7.0/TypeScriptSDK1.32.2 negotiate2025-11-25; unsupported proposal receives SDK fallback.",
+      "evidence": "isolated-client.json"
+    },
+    {
+      "id": "MCP-AC02",
+      "status": "PASS",
+      "criterion": "Discovery and contracts",
+      "observed": "One tool; actual generated schemas validated; malformed call/unknown tool protocol errors and argument tool errors exercised.",
+      "evidence": "tool-contract.json; isolated-client.json"
+    },
+    {
+      "id": "MCP-AC03",
+      "status": "PASS",
+      "criterion": "Engine equivalence",
+      "observed": "Full outcomes match direct Go trust-verify for A,B and nine negative/status scenarios; no verification rules duplicated.",
+      "evidence": "interoperability/mcp01/prepare.mjs; isolated-client.json"
+    },
+    {
+      "id": "MCP-AC04",
+      "status": "PASS",
+      "criterion": "Independent reuse",
+      "observed": "One synthetic attestation/issuance,unchanged credential,two distinct presentations/separate principal stores.",
+      "evidence": "isolated-client.json"
+    },
+    {
+      "id": "MCP-AC05",
+      "status": "PASS",
+      "criterion": "Negative trust semantics",
+      "observed": "Malformed/copied/unauthorized/stale/missing/invalid/expired/cross-verifier/replayed/revoked non-successful; valid signature distinct from revoked status.",
+      "evidence": "isolated-client.json; stage4b/c/d/e-regression.json"
+    },
+    {
+      "id": "MCP-AC06",
+      "status": "PASS",
+      "criterion": "Security boundaries",
+      "observed": "Foreign transactions and caller root/policy/path/type overrides denied; private file/symlink/admission/synthetic-only tests pass; no private infrastructure.",
+      "evidence": "isolated-client.json; Go TestLocalBoundaries"
+    },
+    {
+      "id": "MCP-AC07",
+      "status": "PASS",
+      "criterion": "Retained integrity",
+      "observed": "Concurrent duplicates have one winner; consumed challenges and known revoked high-water survive restart; corrupt/missing/uncertain state fails closed.",
+      "evidence": "isolated-client.json; retained/boundary/race tests"
+    },
+    {
+      "id": "MCP-AC08",
+      "status": "PASS",
+      "criterion": "Independent documented integration",
+      "observed": "Clean TypeScript client installs its own lockfile and runs network-disabled Node20; readonly public/config inputs,scoped writable state.",
+      "evidence": "interoperability/mcp01/run.py; isolated-client.json"
+    },
+    {
+      "id": "MCP-AC09",
+      "status": "PASS",
+      "criterion": "Docs and HTTP contracts",
+      "observed": "Executed quickstart; OpenAPI3.1.2 and actual handler schemas validated; Mermaid rendered; links checked.",
+      "evidence": "docs/api/mcp01-local-verification.md; regression.json"
+    },
+    {
+      "id": "MCP-AC10",
+      "status": "PASS",
+      "criterion": "Regression and integrity",
+      "observed": "575 Go tests/subtests; race/vet/module/build; B/C/D/E; Node20 48+4+10,Expo0; patched-MCP security result and Git integrity recorded.",
+      "evidence": "regression.json; local commit provenance"
+    }
+  ],
+  "passed": 10,
+  "limitations": [
+    "External distribution blocked by Apache2.0/ISC metadata mismatch pending owner confirmation.",
+    "Remote transport/OAuth/multi-instance state/genuine Stage4F lifecycle not implemented.",
+    "Internal independent-client exercise,not external customer acceptance.",
+    "Only2025-11-25 MCP interoperability accepted here.",
+    "Existing production/CI Go pin and shared legacy database dependency advisories require integration review; no production changes made."
+  ],
+  "authorizationCompliance": "No push,PR,merge,deployment,production access,genuine issuance,trust activation,key operations,license change or Stage4F."
+}

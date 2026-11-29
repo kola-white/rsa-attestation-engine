@@ -1,4 +1,4 @@
-FROM golang:1.26.10 AS build
+FROM golang:1.26.11 AS build
 ENV GOTOOLCHAIN=local
 WORKDIR /src
 

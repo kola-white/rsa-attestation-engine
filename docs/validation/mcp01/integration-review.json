@@ -1,0 +1,104 @@
+{
+  "recordedAt": "2026-11-29T21:59:34.245975+00:00",
+  "acceptedFeature": "da1f732b87c788a6e8f651a571b62ae94757250f",
+  "baseline": "863f60bdb51c4982d5e2d60401451410f3865476",
+  "toolchain": "go1.26.11",
+  "activePins": [
+    "CI setup",
+    "Docker builder",
+    "compiler/SBOM assertions",
+    "CI evidence manifest",
+    "Stage4B/C/D/E and MCP runners"
+  ],
+  "MCPAcceptance": {
+    "passed": 25,
+    "node": "v20.20.2",
+    "matchesAcceptedChecks": true,
+    "coreSourceSHA256": {
+      "apps/evt-api-go/cmd/mcp-verify/main.go": "041be204bcd2547b838416b4d33817145fe6d1f73cc663addb164d53be247fff",
+      "apps/evt-api-go/internal/mcpverify/adapter.go": "c5f1047fe6854474ede9a41af40343ea13b8a954356cf5ee5bda30af6230ef49",
+      "apps/evt-api-go/internal/portabletrust/retained.go": "0c8e63a5eafd56c8de89a15f6bb7264ce3ddb828aee6bf72343bdbdd7bd67c7e",
+      "apps/evt-api-go/internal/holderpresentation/retained.go": "a5572f5ce3432d952754823619fb3ce1c5bdaf45ba9a3d856bf4ed8e7ce39375",
+      "interoperability/mcp01/client/client.ts": "b32d2fde6d63a85672b65d2e93e7bcb52edff6ac7f447f3ffd1f8e0cf5293b24",
+      "docs/api/credential-access.openapi.json": "18a829b6857f26dc36c9b1dd934c8e05dbcf745db0d5f0434d08be70bba35ae2"
+    }
+  },
+  "interoperability": {
+    "stage4b": {
+      "cases": 39,
+      "evaluations": 84,
+      "distributionChecks": 0
+    },
+    "stage4c": {
+      "cases": 75,
+      "evaluations": 156,
+      "distributionChecks": 0
+    },
+    "stage4d": {
+      "cases": 98,
+      "evaluations": 220,
+      "distributionChecks": 16
+    },
+    "stage4e": {
+      "cases": 37,
+      "evaluations": 6,
+      "distributionChecks": 0
+    }
+  },
+  "APIAdvisoryComparison": {
+    "baseline": {
+      "allAdvisoryIDs": [
+        "GO-2025-4017",
+        "GO-2025-4233",
+        "GO-2026-4771",
+        "GO-2026-4772",
+        "GO-2026-5004",
+        "GO-2026-5676",
+        "GO-2026-5764",
+        "GO-2026-5932",
+        "GO-2026-6860",
+        "GO-2026-6866"
+      ],
+      "calledAdvisoryCounts": {
+        "GO-2026-5764": 127,
+        "GO-2026-5676": 2,
+        "GO-2026-5004": 1,
+        "GO-2025-4233": 2
+      },
+      "sha256": "b11346d7146275c5a6dfb3a26f1ceeffaf33acc4eb05f463a5e093904f4e9cc7"
+    },
+    "candidate": {
+      "allAdvisoryIDs": [
+        "GO-2025-4017",
+        "GO-2025-4233",
+        "GO-2026-4771",
+        "GO-2026-4772",
+        "GO-2026-5004",
+        "GO-2026-5676",
+        "GO-2026-5764",
+        "GO-2026-5932",
+        "GO-2026-6860",
+        "GO-2026-6866"
+      ],
+      "calledAdvisoryCounts": {
+        "GO-2026-5764": 127,
+        "GO-2025-4233": 2,
+        "GO-2026-5676": 2,
+        "GO-2026-5004": 1
+      },
+      "sha256": "243b75f0be3243e477ab6ec6ee6c1eaa7e79ce6cb4e3d07e414e317e48d15d4a"
+    },
+    "newOrWorsenedCalledAdvisoryIDs": [],
+    "disposition": "Runtime preconditions absent for implemented paths; see integration-review.md. Affected packages not declared patched. No scanner exception applied."
+  },
+  "localDocker": {
+    "status": "ENVIRONMENTAL_FAILURE",
+    "stage": "go mod download",
+    "reason": "Repeated public Go module proxy network unexpected EOF, before compiler step",
+    "remoteExactDockerBuild": "MANDATORY PENDING CI"
+  },
+  "deploymentBoundaryReview": "Only existing API binary/port and exact-SHA API restart; no MCP listener, migrations, records, issuance, trust activation or package publication",
+  "licenseDisposition": "Unchanged Apache2.0/ISC metadata. Owner-authorized repository PR is distinct from blocked external package distribution; no legal compatibility opinion.",
+  "functionalAcceptance": "MCP-AC01 throughMCP-AC10 preserved; remote integration gates remain pending",
+  "historicalOOM": "Original local regression.json retained unchanged"
+}

@@ -27,7 +27,7 @@ def public_only(v):
      public_only(decoded)
 with tempfile.TemporaryDirectory(prefix='cvera-stage4d-') as d:
  stage=pathlib.Path(d);stage.chmod(0o755)
- env={**os.environ,'GOTOOLCHAIN':'go1.26.10','CGO_ENABLED':'0'}
+ env={**os.environ,'GOTOOLCHAIN':'go1.26.11','CGO_ENABLED':'0'}
  arch=None;image=None
  if args.isolated:
   image=json.loads(capture(['docker','image','inspect',args.node_image]))[0]

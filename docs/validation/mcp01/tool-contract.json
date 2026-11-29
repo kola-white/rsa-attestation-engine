@@ -1,0 +1,128 @@
+{
+  "name": "verify_presentation",
+  "title": "Verify a synthetic holder-bound presentation",
+  "description": "Evaluate an authorized presentation using verifier-owned transaction, policy and public trust inputs. Returns separate checks; never genuine authority. Consumes replay state. No raw claims returned.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "presentation": {
+        "maxLength": 1048576,
+        "minLength": 1,
+        "type": "string"
+      },
+      "transactionRef": {
+        "pattern": "^[A-Za-z0-9_-]{16,128}$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "presentation",
+      "transactionRef"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "synthetic": {
+        "type": "boolean"
+      },
+      "verification": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "object",
+            "properties": {
+              "contract": {
+                "type": "string"
+              },
+              "synthetic": {
+                "type": "boolean"
+              },
+              "cryptographicIntegrity": {
+                "type": "string"
+              },
+              "claimBinding": {
+                "type": "string"
+              },
+              "temporalValidity": {
+                "type": "string"
+              },
+              "issuerAuthority": {
+                "type": "string"
+              },
+              "credentialStatus": {
+                "type": "string"
+              },
+              "holderAssurance": {
+                "type": "string"
+              },
+              "eligibleWithoutHolder": {
+                "type": "boolean"
+              },
+              "overall": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "contract",
+              "synthetic",
+              "cryptographicIntegrity",
+              "claimBinding",
+              "temporalValidity",
+              "issuerAuthority",
+              "credentialStatus",
+              "holderAssurance",
+              "eligibleWithoutHolder",
+              "overall"
+            ],
+            "additionalProperties": false
+          },
+          "verifierAuthentication": {
+            "type": "string"
+          },
+          "disclosureAuthorization": {
+            "type": "string"
+          },
+          "holderAuthorization": {
+            "type": "string"
+          },
+          "holderPossession": {
+            "type": "string"
+          },
+          "transactionBinding": {
+            "type": "string"
+          },
+          "overall": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract",
+          "credential",
+          "verifierAuthentication",
+          "disclosureAuthorization",
+          "holderAuthorization",
+          "holderPossession",
+          "transactionBinding",
+          "overall"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "synthetic",
+      "verification"
+    ],
+    "additionalProperties": false
+  },
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}
