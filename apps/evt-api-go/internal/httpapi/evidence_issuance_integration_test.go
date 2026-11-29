@@ -595,6 +595,7 @@ func TestEvidenceIssuanceNormalRequestToPortableClaim(t *testing.T) {
 	}
 	exported := employerCall(engine, subject, "GET", "/v1/requests/"+request.RequestID+"/credential", "")
 	evidenceStatus(t, exported, 200)
+	assertCredentialOpenAPI(t, exported.Code, exported.Body.Bytes())
 	var portable struct {
 		Credential string `json:"credential"`
 	}

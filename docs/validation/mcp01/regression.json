@@ -1,0 +1,91 @@
+{
+  "recordedAt": "2026-11-29T17:15:59.181661+00:00",
+  "baseline": "863f60bdb51c4982d5e2d60401451410f3865476",
+  "scope": "Local synthetic validation only",
+  "Go": {
+    "toolchain": "go1.26.11",
+    "testsAndSubtests": 575,
+    "topLevel": 259,
+    "testFailures": 0,
+    "testSkips": 0,
+    "database": "Disposable loopback PostgreSQL16,tmpfs,no production volumes",
+    "Go1.26.10Compatibility": "575 tests/subtests also passed; security-supported MCP build uses1.26.11"
+  },
+  "race": "PASS six relevant packages",
+  "vet": "PASS",
+  "moduleVerification": "PASS",
+  "APIBuild": "PASS",
+  "Node20": {
+    "version": "v20.20.2",
+    "clientTests": 48,
+    "reviewUITests": 4,
+    "credentialAndNativeConfigTests": 10,
+    "failures": 0,
+    "skips": 0,
+    "ExpoTypeScriptDiagnostics": 0,
+    "schemaVectors": "valid accepted; invalid rejected"
+  },
+  "dependencySecurity": {
+    "newClientAuditFindings": 0,
+    "MCPCommandCalledVulnerabilities": 0,
+    "retainedModuleOrPackageAdvisories": [
+      "GO-2026-4771",
+      "GO-2026-4772",
+      "GO-2026-5004"
+    ],
+    "checker": "govulncheck@v1.9.0",
+    "parser": "Complete JSON object stream; called function traces distinguished from module/package findings",
+    "unpatchedGo1.26.10CalledAdvisories": [
+      "GO-2026-6859"
+    ],
+    "resolution": "Local runner/build use Go1.26.11; no historical exception or suppression",
+    "remaining": "Shared pgx advisories not resolved for the database-backed application; existing CI/production toolchain reconciliation required before integration"
+  },
+  "HTTP": "OpenAPI3.1.2 parsed; actual credential-handler200/401/403/404/503 schemas asserted",
+  "Mermaid": {
+    "status": "Rendered locally to SVG",
+    "renderer": "12.2.0",
+    "GitHubPreview": "Not executed:no push/PR authorized"
+  },
+  "interoperability": {
+    "stage4b": {
+      "cases": 39,
+      "evaluations": 84,
+      "distributionChecks": 0,
+      "toolchain": "go1.26.10 predecessor CI compatibility"
+    },
+    "stage4c": {
+      "cases": 75,
+      "evaluations": 156,
+      "distributionChecks": 0,
+      "toolchain": "go1.26.10 predecessor CI compatibility"
+    },
+    "stage4d": {
+      "cases": 98,
+      "evaluations": 220,
+      "distributionChecks": 16,
+      "toolchain": "go1.26.10 predecessor CI compatibility"
+    },
+    "stage4e": {
+      "cases": 37,
+      "evaluations": 6,
+      "distributionChecks": 0,
+      "toolchain": "go1.26.10 predecessor CI compatibility"
+    }
+  },
+  "reviewRemediation": [
+    "Fixed Darwin ownership inspection using unix.Lstat/Fstat.",
+    "Pinned patched AJV8.20.0 and Node20-compatible SwaggerParser12.1.0.",
+    "Corrected clean client install working directory and read-only Docker mount layout.",
+    "Added explicit admission/synthetic-only guards.",
+    "Corrected vulnerability-stream parsing and used patched Go toolchain."
+  ],
+  "environmentFailureAndRecovery": {
+    "initialPatchedGoRun": {
+      "passed": 561,
+      "failedTestsAndSubtests": 14,
+      "cause": "Disposable PostgreSQL checkpointer killed by signal9; Docker OOMKilled=true at384MiB and subsequent recovery-mode connections"
+    },
+    "resolution": "Fresh disposable PostgreSQL768MiB,32MiB shared_buffers,bounded WAL/checkpoint settings; unchanged575-test suite passed with no skips/failures. No production DB access."
+  }
+}

@@ -1,0 +1,339 @@
+{
+  "scope": "INTERNAL SYNTHETIC CLIENT ACCEPTANCE; not customer acceptance",
+  "protocol": "2025-11-25",
+  "clientSDK": "1.32.2",
+  "node": "v20.20.2",
+  "checks": [
+    {
+      "name": "2025-11-25-negotiation",
+      "result": "PASS"
+    },
+    {
+      "name": "unsupported-version-sdk-fallback",
+      "result": "PASS"
+    },
+    {
+      "name": "discovery-input-output-schema-and-stateful-annotations",
+      "result": "PASS"
+    },
+    {
+      "name": "malformed-call-and-unknown-tool-protocol-errors",
+      "result": "PASS"
+    },
+    {
+      "name": "cross-process-atomic-replay-one-winner",
+      "result": "PASS"
+    },
+    {
+      "name": "direct-engine-equivalence-a",
+      "result": "PASS"
+    },
+    {
+      "name": "same-process-concurrent-replay-one-winner",
+      "result": "PASS"
+    },
+    {
+      "name": "separate-verifier-b-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "one-credential-two-verifiers-no-reissuance",
+      "result": "PASS"
+    },
+    {
+      "name": "cross-principal-transaction-denied",
+      "result": "PASS"
+    },
+    {
+      "name": "restart-preserves-consumed-challenge",
+      "result": "PASS"
+    },
+    {
+      "name": "caller-policy-root-path-and-type-overrides-denied-tool-error",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-malformed-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-copied-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-unauthorized-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-stale-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-missing-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-invalid-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-expired-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "negative-cross-direct-equivalence",
+      "result": "PASS"
+    },
+    {
+      "name": "revoked-distinct-from-signature-failure",
+      "result": "PASS"
+    },
+    {
+      "name": "restart-preserves-trust-version-floor",
+      "result": "PASS"
+    },
+    {
+      "name": "ledger-excludes-credential-and-private-keys",
+      "result": "PASS"
+    },
+    {
+      "name": "openapi-3.1.2-validated-existing-subset",
+      "result": "PASS"
+    },
+    {
+      "name": "ledger-principal-substitution-denied",
+      "result": "PASS"
+    }
+  ],
+  "passed": 25,
+  "engineEquivalence": true,
+  "syntheticAttestations": 1,
+  "issuances": 1,
+  "credentialFingerprint": "2bc329de8683bd28650ef4f02c46c4e2fa21006e36a4ea970c9f945ea853c515",
+  "distinctPresentations": 2,
+  "privateCveraInfrastructure": false,
+  "discoveredTool": {
+    "name": "verify_presentation",
+    "title": "Verify a synthetic holder-bound presentation",
+    "description": "Evaluate an authorized presentation using verifier-owned transaction, policy and public trust inputs. Returns separate checks; never genuine authority. Consumes replay state. No raw claims returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "maxLength": 1048576,
+          "minLength": 1,
+          "type": "string"
+        },
+        "transactionRef": {
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "presentation",
+        "transactionRef"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "synthetic": {
+          "type": "boolean"
+        },
+        "verification": {
+          "type": "object",
+          "properties": {
+            "contract": {
+              "type": "string"
+            },
+            "credential": {
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "type": "string"
+                },
+                "synthetic": {
+                  "type": "boolean"
+                },
+                "cryptographicIntegrity": {
+                  "type": "string"
+                },
+                "claimBinding": {
+                  "type": "string"
+                },
+                "temporalValidity": {
+                  "type": "string"
+                },
+                "issuerAuthority": {
+                  "type": "string"
+                },
+                "credentialStatus": {
+                  "type": "string"
+                },
+                "holderAssurance": {
+                  "type": "string"
+                },
+                "eligibleWithoutHolder": {
+                  "type": "boolean"
+                },
+                "overall": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contract",
+                "synthetic",
+                "cryptographicIntegrity",
+                "claimBinding",
+                "temporalValidity",
+                "issuerAuthority",
+                "credentialStatus",
+                "holderAssurance",
+                "eligibleWithoutHolder",
+                "overall"
+              ],
+              "additionalProperties": false
+            },
+            "verifierAuthentication": {
+              "type": "string"
+            },
+            "disclosureAuthorization": {
+              "type": "string"
+            },
+            "holderAuthorization": {
+              "type": "string"
+            },
+            "holderPossession": {
+              "type": "string"
+            },
+            "transactionBinding": {
+              "type": "string"
+            },
+            "overall": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "contract",
+            "credential",
+            "verifierAuthentication",
+            "disclosureAuthorization",
+            "holderAuthorization",
+            "holderPossession",
+            "transactionBinding",
+            "overall"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "synthetic",
+        "verification"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  "demonstrationResults": {
+    "verifierA": {
+      "synthetic": true,
+      "verification": {
+        "contract": "cvera.stage4c.presentation.v1",
+        "credential": {
+          "claimBinding": "VALID",
+          "contract": "cvera.stage4b.portable-verification.v1",
+          "credentialStatus": "GOOD",
+          "cryptographicIntegrity": "VALID",
+          "eligibleWithoutHolder": true,
+          "holderAssurance": "UNKNOWN",
+          "issuerAuthority": "AUTHORIZED",
+          "overall": "INDETERMINATE",
+          "synthetic": true,
+          "temporalValidity": "VALID"
+        },
+        "disclosureAuthorization": "AUTHORIZED",
+        "holderAuthorization": "NOT_OBSERVABLE",
+        "holderPossession": "VALID",
+        "overall": "ACCEPTED_SYNTHETIC_PRESENTATION",
+        "transactionBinding": "VALID",
+        "verifierAuthentication": "AUTHENTICATED"
+      }
+    },
+    "verifierB": {
+      "synthetic": true,
+      "verification": {
+        "contract": "cvera.stage4c.presentation.v1",
+        "credential": {
+          "claimBinding": "VALID",
+          "contract": "cvera.stage4b.portable-verification.v1",
+          "credentialStatus": "GOOD",
+          "cryptographicIntegrity": "VALID",
+          "eligibleWithoutHolder": true,
+          "holderAssurance": "UNKNOWN",
+          "issuerAuthority": "AUTHORIZED",
+          "overall": "INDETERMINATE",
+          "synthetic": true,
+          "temporalValidity": "VALID"
+        },
+        "disclosureAuthorization": "AUTHORIZED",
+        "holderAuthorization": "NOT_OBSERVABLE",
+        "holderPossession": "VALID",
+        "overall": "ACCEPTED_SYNTHETIC_PRESENTATION",
+        "transactionBinding": "VALID",
+        "verifierAuthentication": "AUTHENTICATED"
+      }
+    },
+    "revoked": {
+      "synthetic": true,
+      "verification": {
+        "contract": "cvera.stage4c.presentation.v1",
+        "credential": {
+          "claimBinding": "VALID",
+          "contract": "cvera.stage4b.portable-verification.v1",
+          "credentialStatus": "REVOKED",
+          "cryptographicIntegrity": "VALID",
+          "eligibleWithoutHolder": false,
+          "holderAssurance": "UNKNOWN",
+          "issuerAuthority": "AUTHORIZED",
+          "overall": "REJECTED",
+          "synthetic": true,
+          "temporalValidity": "VALID"
+        },
+        "disclosureAuthorization": "AUTHORIZED",
+        "holderAuthorization": "NOT_OBSERVABLE",
+        "holderPossession": "UNKNOWN",
+        "overall": "DENIED",
+        "transactionBinding": "UNKNOWN",
+        "verifierAuthentication": "AUTHENTICATED"
+      }
+    }
+  },
+  "isolation": {
+    "network": "none",
+    "readOnlyRoot": true,
+    "configAndPublicInputs": "read-only",
+    "writableMounts": [
+      "principal-scoped synthetic state directories only"
+    ],
+    "privateKeys": false,
+    "CveraSourceImports": false,
+    "imageID": "sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5",
+    "memoryMiB": 512,
+    "cpus": 2,
+    "pids": 96
+  },
+  "sourceSHA256": {
+    "apps/evt-api-go/cmd/mcp-verify/main.go": "041be204bcd2547b838416b4d33817145fe6d1f73cc663addb164d53be247fff",
+    "apps/evt-api-go/internal/mcpverify/adapter.go": "c5f1047fe6854474ede9a41af40343ea13b8a954356cf5ee5bda30af6230ef49",
+    "apps/evt-api-go/internal/portabletrust/retained.go": "0c8e63a5eafd56c8de89a15f6bb7264ce3ddb828aee6bf72343bdbdd7bd67c7e",
+    "apps/evt-api-go/internal/holderpresentation/retained.go": "a5572f5ce3432d952754823619fb3ce1c5bdaf45ba9a3d856bf4ed8e7ce39375",
+    "interoperability/mcp01/client/client.ts": "b32d2fde6d63a85672b65d2e93e7bcb52edff6ac7f447f3ffd1f8e0cf5293b24",
+    "docs/api/credential-access.openapi.json": "18a829b6857f26dc36c9b1dd934c8e05dbcf745db0d5f0434d08be70bba35ae2"
+  }
+}
