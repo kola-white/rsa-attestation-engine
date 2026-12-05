@@ -10,7 +10,6 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/auth"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/config"
@@ -30,7 +29,7 @@ type Server struct {
 
 func NewRouter(cfg *config.Config) http.Handler {
 	// --- Open DB (sql.DB) ----------------------------------------------------
-	db, err := sql.Open("pgx", cfg.Auth.DBDSN)
+	db, err := openRuntimeSQL(cfg.Auth.DBDSN)
 	if err != nil {
 		log.Fatalf("db open failed: %v", err)
 	}
@@ -92,10 +91,11 @@ func NewRouter(cfg *config.Config) http.Handler {
 	// -----------------------------------------------------------------------
 
 	// 1) Create pgxpool for evtmod (your internal/db.DB is pgxpool-based)
-	pool, err := pgxpool.New(context.Background(), cfg.Auth.DBDSN)
+	pool, err := openRuntimePGX(context.Background(), cfg.Auth.DBDSN)
 	if err != nil {
 		log.Fatalf("pgxpool init failed: %v", err)
 	}
+	log.Printf("database pool limits sql=%d pgx=%d", db.Stats().MaxOpenConnections, pool.Config().MaxConns)
 	evtDB := &evtdb.DB{Pool: pool}
 	s.issuanceVerifier = &evtdb.IssuanceEngine{DB: evtDB}
 	evtModule, err := evtmod.NewModule(evtDB)

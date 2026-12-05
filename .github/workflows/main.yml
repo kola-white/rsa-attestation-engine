@@ -66,6 +66,9 @@ jobs:
           set -o pipefail
           go test ./... -count=1 -timeout=120s 2>&1 | tee ../../.ci-evidence/go-tests.txt
 
+      - name: Validate bounded recovery controls
+        run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
+
       - name: Verify portable interoperability on isolated Node 20
         run: |
           docker pull node:20
