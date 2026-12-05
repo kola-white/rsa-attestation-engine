@@ -80,7 +80,7 @@ services:
     depends_on:
       - db
     environment:
-      DSN: "${KRATOS_DB_DSN:?dedicated Kratos database DSN is required}"
+      DSN: "${KRATOS_COURIER_DB_DSN:?dedicated Courier database DSN is required}"
       KRATOS_SECRET_DEFAULT: "${KRATOS_SECRET_DEFAULT}"
       KRATOS_SECRET_COOKIE: "${KRATOS_SECRET_COOKIE}"
       COURIER_SMTP_CONNECTION_URI: "${COURIER_SMTP_CONNECTION_URI}"

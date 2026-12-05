@@ -1,0 +1,35 @@
+{
+  "restore_to_ready_seconds": 1.119,
+  "restore_and_validation_seconds": 2.453,
+  "authenticated_decryption": "PASS",
+  "archive_path_validation": "PASS",
+  "pg_verifybackup": "PASS",
+  "protected_all_match_source": true,
+  "network": "none",
+  "ports": "none",
+  "memory_limit_MiB": 768,
+  "cpus": 1,
+  "Go_passed_tests_subtests": 577,
+  "race": "PASS pool tests",
+  "vet": "PASS",
+  "API_build": "PASS",
+  "Node_client_tests": 48,
+  "credential_UI_tests": 10,
+  "Expo_TypeScript_diagnostics": 0,
+  "recovery_tests": 3,
+  "vendor_pool_checks": [
+    {
+      "vendor_pool": 6,
+      "effective_max": 6,
+      "overflow_denied": true
+    },
+    {
+      "vendor_pool": 4,
+      "effective_max": 4,
+      "overflow_denied": true
+    }
+  ],
+  "source_unchanged_before_pool_restart": true,
+  "provider_backup_availability": "owner checkpoint outstanding",
+  "RPO_RTO_demonstrated": false
+}
