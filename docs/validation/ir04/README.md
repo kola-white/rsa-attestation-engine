@@ -53,7 +53,8 @@ The original IR-02 archive is preserved.
 
 A two-minute source monitor checks age and ciphertext integrity. The approved Mac
 receiver runs every two minutes while the Mac is awake and connected, downloads
-only encrypted artifacts over pinned SSH, and verifies hashes before accepting
+only encrypted artifacts over pinned SSH, bounds local retention using the same
+checkpoint policy, and verifies hashes before accepting
 receipt. Logs and JSON health files support operator inspection; no external alert
 service is provisioned. A failed source/receiver timer or an age over 900 seconds
 requires operator action. This is not unattended commercial availability: a sleeping,
@@ -84,8 +85,8 @@ suites; terminal results belong in the PR closure record, not assumed here.
 Fresh checkpoint: 31.07 seconds, encrypted database artifact 7,147,765 bytes;
 off-host receipt verified 36.5 seconds after backup completion. Network-isolated
 local PostgreSQL 16 restoration verified the physical manifest, WAL recovery,
-both database inventories and unchanged protected historical fingerprints. The
-private restore report records measured readiness/validation duration. This
+both database inventories and unchanged protected historical fingerprints. Measured database readiness was 1.12 seconds; restore and validation took 2.45
+seconds. The private report retains the detailed recovery evidence. This
 validates this checkpoint, not all future checkpoints or full-service recovery.
 
 ## Reproducible operations

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Approved Mac encrypted-checkpoint receiver; no private decryption key used."""
-import datetime,fcntl,hashlib,json,os,pathlib,re,subprocess,sys
+import datetime,fcntl,hashlib,json,os,pathlib,re,subprocess,sys,importlib.util,shutil
 ROOT=pathlib.Path.home()/'Cvera-Recovery/ir04'
 REMOTE='/opt/cvera/recovery/ir04'
 KNOWN=pathlib.Path.home()/'.config/cvera/infrastructure/postgresql/production/ssh-known-hosts'
@@ -13,6 +13,7 @@ def sha(p):
 def main():
  os.umask(0o077);ROOT.mkdir(mode=0o700,exist_ok=True)
  if ROOT.is_symlink() or ROOT.stat().st_mode&0o077:raise RuntimeError('unsafe receiver directory')
+ if shutil.disk_usage(ROOT).free<1024**3:raise RuntimeError('insufficient receiver disk headroom')
  with (ROOT/'pull.lock').open('a') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:return
@@ -37,6 +38,7 @@ def main():
      if partial.stat().st_size!=v['bytes'] or sha(partial)!=v['sha256']:raise RuntimeError('transfer integrity failure')
      os.replace(partial,dest)
    temp=folder/'receipt.tmp';temp.write_text(json.dumps(r));os.replace(temp,folder/'receipt.json')
+  spec=importlib.util.spec_from_file_location('retention',pathlib.Path(__file__).with_name('recurring-recovery.py'));retention=importlib.util.module_from_spec(spec);spec.loader.exec_module(retention);retention.prune(ROOT)
   newest=records[-1];age=(datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(newest['ended_at'])).total_seconds()
   status={'received_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'id':newest['id'],'source_checkpoint_age_seconds':round(age,1),'healthy':0<=age<=900,'ciphertext_integrity':True,'RPO_demonstrated':False,'limitation':'Receiver requires Mac awake, network and SSH; recovery point requires restore verification.'}
   (ROOT/'receiver-health.json').write_text(json.dumps(status,indent=2)+'\n');print(json.dumps(status))
