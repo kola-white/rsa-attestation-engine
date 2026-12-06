@@ -212,8 +212,11 @@ type Resolver interface {
 }
 
 type Outcome struct {
-	Validity     credential.EvidenceResult         `json:"validity"`
-	Status       credential.EvidenceResult         `json:"status"`
+	Validity credential.EvidenceResult `json:"validity"`
+	Status   credential.EvidenceResult `json:"status"`
+	// True only for a known recorded revocation, never inferred from a failed
+	// evidence/context check. False alone is not evidence of good standing.
+	Revoked      bool                              `json:"revoked"`
 	ScanStatuses []string                          `json:"scan_statuses,omitempty"`
 	Decision     verification.VerificationDecision `json:"decision"`
 	Reason       string                            `json:"reason"`
@@ -240,8 +243,8 @@ func Verify(ctx context.Context, raw, subject, policy string, now time.Time, res
 		out.Reason = "VERIFIER_POLICY_OR_SUBJECT_REQUIRED"
 		return out
 	}
-	// This profile deliberately has no selective disclosures or key-binding JWT.
-	// Its SD-JWT serialization still terminates in ~; arbitrary extensions fail.
+	// This entry point accepts a fully disclosed credential without an appended
+	// key-binding JWT. Bound credentials require the separate presentation engine.
 	if len(raw) > 1<<20 || !strings.HasSuffix(raw, "~") || strings.Count(raw, "~") != 1 {
 		out.Decision = verification.VerificationRejected
 		out.Reason = "CREDENTIAL_FORMAT_INVALID"
@@ -302,6 +305,7 @@ func Verify(ctx context.Context, raw, subject, policy string, now time.Time, res
 			out.Reason = "CLAIM_STATUS_UNKNOWN"
 			return nil
 		}
+		out.Revoked = f.ClaimRevoked
 		if f.ClaimRevoked || !f.BindingValid {
 			out.Status = credential.EvidenceInvalid
 			out.Decision = verification.VerificationRejected
@@ -342,6 +346,13 @@ func Verify(ctx context.Context, raw, subject, policy string, now time.Time, res
 		out.Decision = evaluation.Decision
 		out.Reason = "AUTHORITY_OR_POLICY_NOT_SATISFIED"
 		if out.Decision == verification.VerificationVerified {
+			if claims.Confirmation != nil || claims.Status != nil {
+				// This bare-credential API cannot authenticate a verifier request,
+				// observe holder authorization or verify a presentation proof.
+				out.Decision = verification.VerificationReview
+				out.Reason = "HOLDER_BOUND_PRESENTATION_REQUIRED"
+				return nil
+			}
 			out.Reason = "AUTHORITATIVE_MANUAL_EVIDENCE_PILOT"
 			out.Claim = &evidence.Claim
 			out.Commitment = &claims.Evidence

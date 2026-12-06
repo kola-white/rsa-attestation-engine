@@ -49,7 +49,7 @@ func (h *EmployerHandlers) IssueEvidence(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
-	engine := db.IssuanceEngine{DB: h.DB, Signer: h.Repo.Signer}
+	engine := db.IssuanceEngine{DB: h.DB, Signer: h.Repo.Signer, RequirePortable: true}
 	result, err := engine.Issue(ctx, claims.Sub, request.String(), input.EmployerID)
 	if err != nil {
 		if errors.Is(err, ec.ErrUnavailable) {

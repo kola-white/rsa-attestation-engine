@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"io"
 	"os"
 
@@ -20,6 +21,8 @@ type session struct {
 }
 
 func main() {
+	stateDir := flag.String("state-dir", "", "Trusted private local verifier state directory; never a presentation input")
+	flag.Parse()
 	raw, e := io.ReadAll(io.LimitReader(os.Stdin, (32<<20)+1))
 	if e != nil || len(raw) > 32<<20 {
 		os.Exit(2)
@@ -33,6 +36,19 @@ func main() {
 	}
 	state := t.NewState()
 	replay := hp.NewStore()
+	commit := func() error { return nil }
+	if s.Genuine && s.Mode != "" && *stateDir == "" {
+		_, _ = os.Stderr.WriteString("STATE_REQUIRED: genuine presentation requires a private --state-dir\n")
+		os.Exit(2)
+	}
+	if *stateDir != "" {
+		var err error
+		state, replay, commit, err = loadRetained(*stateDir)
+		if err != nil {
+			_, _ = os.Stderr.WriteString("STATE_UNAVAILABLE: reconcile retained state before retry\n")
+			os.Exit(3)
+		}
+	}
 	out := []any{}
 	for n, in := range s.Inputs {
 		if s.Mode != "" {
@@ -69,6 +85,10 @@ func main() {
 				out = append(out, r)
 			}
 		}
+	}
+	if commit() != nil {
+		_, _ = os.Stderr.WriteString("STATE_UNCERTAIN: no positive receipt; reconcile before retry\n")
+		os.Exit(3)
 	}
 	if json.NewEncoder(os.Stdout).Encode(out) != nil {
 		os.Exit(2)

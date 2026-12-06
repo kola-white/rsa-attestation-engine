@@ -24,7 +24,8 @@ claims.status = { status_list: { idx: 37, uri } };
 claims.credential_spki_sha256 = createHash("sha256")
   .update(issuer.publicKey.export({ format: "der", type: "spki" })).digest("hex");
 const credential = (await sign(claims, issuer, "dc+sd-jwt", "issuer")) + "~";
-const anchor = { issuer: "https://root.stage4f-test.invalid", kid: "root", key: jwk(root, "root"), synthetic: false };
+const anchor = { issuer: "https://root.stage4f-test.invalid", kid: "root", key: jwk(root, "root"), synthetic: false,
+  validFrom: now - 1000, validUntil: now + 10000 };
 const policy = { now, expectedSubject: claims.sub, issuer: claims.iss,
   trustURI: "https://root.stage4f-test.invalid/trust", allowSynthetic: false,
   authorityMode: "CURRENT", minTrustVersion: 0, minStatusVersion: 0 };
@@ -64,6 +65,8 @@ for (let n = 0; n < 2; n++) {
 const cases = [];
 const core = (name, input, expected) => cases.push({ name, inputs: [input], expected: [expected] });
 core("good", packet, { "credential.credentialStatus": "GOOD" });
+const invalidWindow = structuredClone(packet); invalidWindow.anchor.validUntil = now + 60;
+core("publisher-token-cannot-exceed-configured-key-window", invalidWindow, { trustMaterial: "INVALID" });
 const malformedReference = structuredClone(packet);
 malformedReference.credential = (await sign({ ...claims, status: "malformed" }, issuer, "dc+sd-jwt", "issuer")) + "~";
 core("malformed-status-preserves-claim-binding", malformedReference,
@@ -91,6 +94,9 @@ cases.push({ name: "two-contexts-and-replay", genuine: true, mode: "presentation
     { overall: "DENIED", transactionBinding: "REPLAYED" }] });
 cases.push({ name: "synthetic-adapter-cannot-select-genuine", mode: "presentation",
   inputs: [packet], presentations: [presentations[0]], expected: [{ overall: "DENIED" }] });
+const unbounded = structuredClone(packet);delete unbounded.anchor.validFrom;delete unbounded.anchor.validUntil;
+cases.push({ name: "genuine-presentation-requires-bounded-anchor", genuine: true, mode: "presentation",
+  inputs: [unbounded], presentations: [presentations[0]], expected: [{ overall: "DENIED" }] });
 const stale = structuredClone(packet); stale.statusMaterial.jws = await status(1, false, now - 901);
 cases.push({ name: "stale-status-denies-genuine-presentation", genuine: true, mode: "presentation",
   inputs: [stale], presentations: [presentations[0]], expected: [{ overall: "DENIED" }] });

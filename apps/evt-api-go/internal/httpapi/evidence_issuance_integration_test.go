@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/auth"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/authority"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/credential"
 	evtdb "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/db"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evt"
@@ -337,12 +338,14 @@ func TestEvidenceIssuanceRevocationConcurrency(t *testing.T) {
 
 func TestEvidenceIssuanceHTTPAndEligibility(t *testing.T) {
 	x := issuanceSetup(t)
+	portableSetup(t, x)
 	engine := gin.New()
 	engine.Use(auth.GinRequireAuth(x.f.s.cfg.Auth.JWTSecret, x.f.s.cfg.Auth.Issuer, x.f.s.cfg.Auth.Audience))
 	module := &evt.Module{Candidate: &evt.CandidateHandlers{DB: x.engine.DB, Repo: &evt.Repo{DB: x.engine.DB}}, Employer: &evt.EmployerHandlers{DB: x.engine.DB, Repo: &evt.Repo{DB: x.engine.DB, Signer: x.engine.Signer.(*evt.AttestationSigner)}}}
 	module.Register(engine.Group("/v1"))
 	hr := employerToken(t, x.f.s, x.f.other, auth.RoleHRReviewer)
 	path := "/v1/employer/requests/" + x.request
+	bindPortableHolderHTTP(t, x, engine)
 	var eligibility requestbinding.Result
 	response := employerCall(engine, hr, "POST", path+"/evidence-eligibility", `{"employer_id":"binding-employer"}`)
 	evidenceStatus(t, response, 200)
@@ -362,8 +365,8 @@ func TestEvidenceIssuanceHTTPAndEligibility(t *testing.T) {
 		t.Fatal("missing issued credential", err)
 	}
 	outcome := ec.Verify(context.Background(), issued.Credential, x.f.principal, ec.Policy, time.Now().UTC(), &evtdb.IssuanceEngine{DB: x.engine.DB})
-	if outcome.Decision != verification.VerificationVerified {
-		t.Fatalf("HTTP artifact not independently verified: %+v", outcome)
+	if outcome.Decision != verification.VerificationReview || outcome.Reason != "HOLDER_BOUND_PRESENTATION_REQUIRED" || outcome.Signature != credential.EvidenceValid {
+		t.Fatalf("bare holder-bound artifact incorrectly accepted: %+v", outcome)
 	}
 	subjectToken := employerToken(t, x.f.s, x.f.principal, auth.RoleRequestor)
 	downloadPath := "/v1/requests/" + x.request + "/credential"

@@ -101,7 +101,7 @@ func (s *Server) HandleVerificationOutcome(
 		} else if resolved.Decision == "REJECTED" {
 			trust = "untrusted"
 		}
-		out = newVerificationOutcome(mapSignatureEvidence(resolved.Signature), trust, resolved.Reason, "Evidence-backed employment policy evaluation.", mapValidityEvidence(resolved.Validity), mapStatusEvidence(resolved.Status))
+		out = newVerificationOutcome(mapSignatureEvidence(resolved.Signature), trust, resolved.Reason, "Evidence-backed role-claim checks under the stated policy; a signed credential alone does not prove holder possession.", mapValidityEvidence(resolved.Validity), mapBoundStatusEvidence(resolved))
 		out.Verification = &resolved
 	} else {
 		out = verifyCredentialOutcome(r, rawCredential)
@@ -339,6 +339,16 @@ func mapStatusEvidence(
 	default:
 		return "unknown"
 	}
+}
+
+func mapBoundStatusEvidence(out ec.Outcome) string {
+	if out.Status == credential.EvidenceValid && !out.Revoked {
+		return "not_revoked"
+	}
+	if out.Status == credential.EvidenceInvalid && out.Revoked {
+		return "revoked"
+	}
+	return "unknown"
 }
 
 func looksLikeSDJWTVC(

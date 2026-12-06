@@ -4,7 +4,76 @@ Status: **in progress; genuine acceptance is not established**. The governing
 authorization is the owner's consolidated Stage 4F authorization, December 6,
 2026. This ledger is a resumable checkpoint, not an acceptance declaration.
 
-## Baseline and active operational state
+## Current checkpoint — December 6, 2026
+
+The signer-continuity increment is integrated in [PR #158](https://github.com/kola-white/rsa-attestation-engine/pull/158).
+Reviewed head: `80a00b70e6ad4f729452bdf1afd9ca18b9590772`.
+Squash/main and production: `08451eea94b4cea06681ed424e74e31a64a0f04d`.
+Both trees are `5dcaf688c728e668a05f6d8f4962ca8e98683fdd`.
+
+`issuer-prod-2026-12` is now the active, read-only mounted production signer.
+The old key is retired from active application selection, **not revoked or
+deleted**; its registration expiry and historical public material are preserved.
+The new registration expires January 5, 2027, 15:10:59 UTC and preserves the
+24-hour claim-lifetime cap. This is technical Cvera key eligibility, not employer
+authority or approval of a personal claim.
+
+The interrupted activation request was reconciled read-only: it had not executed.
+The subsequent controlled activation passed health, exact-release, mount and
+effective-pool checks. Post-activation managed TLS, pool controls, retained-source
+fence and protected-record fingerprints passed. Public API/auth/denial, Vercel
+Production and origin/CDN release checks passed. No genuine credential issuance
+or genuine authority/status projection was performed.
+
+- Pre-merge [CI](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47666865590): success.
+- Post-merge [CI/API deployment](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47667524100): success, attempt 2.
+  Attempt 1 was cancelled after its holder-interoperability step stalled for over
+  24 minutes; that same step took six seconds pre-merge and the fresh local
+  reproduction passed. Logs were retained. One same-commit retry completed every
+  required check and deployment. The stall's underlying cause is unestablished;
+  it was not waived or classified as a successful test.
+- [Spaces publication](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47667524138): success.
+- No separate GitGuardian result was reported; none is represented as PASS and
+  no exception or security-control reconfiguration was introduced.
+
+Current local development branch: `feat/stage4f-genuine-portable-issuance`.
+Its next increment is **local only**, not deployed:
+
+- Migration 000023: subject-owned durable proof challenges, immutable confirmed
+  holder keys, non-cycling status allocation and revocation projection. No cohort,
+  authority or credential is seeded by the migration. **Not applied to production.**
+- The production issuance handler requires portable preparation; paired signed
+  holder/status fields reuse the existing locked issuance engine. Historical
+  unbound artifacts keep their existing verification path.
+- Bare holder-bound credentials cannot obtain `VERIFIED` through the old
+  credential-only API. Failed evidence checks are not falsely called revocation.
+- Genuine presentation requires explicitly bounded trusted-anchor eligibility.
+  Signed trust-token expiry cannot exceed that configured window.
+- Independent Go verification persists replay and authenticated version state
+  before output, through a private operator-selected `--state-dir`. The existing
+  replay snapshot API is reused; MCP-01 synthetic guards remain unchanged.
+- JavaScript genuine verification reuses the existing protected retained session.
+
+Latest local checks: 19 database/HTTP tests/subtests passed with zero skips;
+isolated Node 20 policy tests passed 15 vector scenarios plus four retained-state
+scenarios, with 44 matching evaluations. Separate Go processes and JavaScript
+retained sessions deny replay and reject old GOOD material after known revocation.
+The affected Stage 4E regression passed 37 tests/six independent evaluations.
+These are synthetic engineering tests, **not genuine lifecycle acceptance**.
+
+Unavoidable owner inputs remain in private drafts at
+`~/Cvera-Recovery/stage4f/owner-input/`: real organizational records/delegation,
+the separate reviewer's acceptance and actual decision, and exact holder consent.
+Case-review access does not confer issuance permission. The separate non-claimant
+issuer mandate is included in the private delegation draft; no grant is inferred.
+
+Latest owner-reported headroom: 34% five-hour, 64% weekly; no live consumption
+counter is available. No sensitive operation remains in progress. Next actions:
+preserve this local checkpoint, synchronize its baseline with the integrated main,
+finish governed publication and renewal/supersession integration, then perform
+genuine acceptance only when the authority/reviewer/consent dependencies are met.
+
+## Initial baseline and preparation history
 
 - Initial local main, origin/main and production checkout:
   `0e12d15144b9ccb9047f7d6d9ff6c4359841179b`.

@@ -55,6 +55,8 @@ func (m *Module) Register(v1 *gin.RouterGroup) {
 	req := v1.Group("", auth.GinRequireRole(auth.RoleRequestor))
 	{
 		req.GET("/requests", m.Candidate.List)
+		req.POST("/requests/:request_id/holder-challenge", m.Candidate.HolderChallenge)
+		req.POST("/requests/:request_id/holder-binding", m.Candidate.ConfirmHolder)
 		req.GET("/requests/:request_id", m.Candidate.Get)
 		req.GET("/requests/:request_id/review-outcomes", m.Candidate.ReviewOutcomes)
  req.GET("/requests/:request_id/credential", m.Candidate.Credential)

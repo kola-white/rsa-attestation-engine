@@ -1,0 +1,21 @@
+{
+  "syntheticTestMaterial": true,
+  "genuineAuthorityDemonstrated": false,
+  "node": "v20.20.2",
+  "cases": 15,
+  "retainedScenarios": 4,
+  "vectorMatchingEvaluations": 36,
+  "retainedMatchingEvaluations": 8,
+  "matchingEvaluations": 44,
+  "unchangedCredential": true,
+  "genuinePolicyRetainedReplay": "PASS",
+  "goRestartReplay": "PASS",
+  "allPass": true,
+  "isolation": {
+    "network": "none",
+    "readOnlyRoot": true,
+    "unprivileged": true,
+    "mounts": "public inputs and verifier runtime only; no private keys, accounts, database or application sockets",
+    "image": "sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5"
+  }
+}

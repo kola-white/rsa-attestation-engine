@@ -3,9 +3,9 @@
 import fs from "node:fs";
 import { dirname } from "node:path";
 import { safeRead } from "./vault.mjs";
-import { State } from "../stage4d/verify.mjs";
+import { State, bindEvaluator } from "../stage4d/verify.mjs";
 import { evaluate } from "./client.mjs";
-export async function verifyRetained(path, c, presentation) {
+export async function verifyRetained(path, c, presentation, trustedFactory = bindEvaluator) {
   const parent = fs.lstatSync(dirname(path));
   if (!parent.isDirectory() || parent.isSymbolicLink() || parent.mode & 0o077)
     throw Error("Private verifier state directory required");
@@ -30,7 +30,7 @@ export async function verifyRetained(path, c, presentation) {
         return true;
       },
     };
-    const result = await evaluate(c, presentation, state, replay);
+    const result = await evaluate(c, presentation, state, replay, trustedFactory(c.packet, state));
     saved.inputs.push(c.packet);
     // Commit state before returning a positive receipt. On ambiguous write, do not
     // print success or retry automatically. Retain the exclusive lock on failure.
