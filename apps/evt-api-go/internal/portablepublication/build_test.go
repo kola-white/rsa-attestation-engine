@@ -100,14 +100,11 @@ func TestPublicationProjectionAndIndependentConsumption(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tr, err := signer.SignPortableTrust(context.Background(), claims.Trust)
+		packet, err := pub.Sign(context.Background(), cfg, snapshot, signer)
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, err := signer.SignPortableStatus(context.Background(), claims.Status)
-		if err != nil {
-			t.Fatal(err)
-		}
+		tr, st := packet.Trust.JWS, packet.Status.JWS
 		from, until := snapshot.Root.ValidFrom.Unix(), snapshot.Root.ValidUntil.Unix()
 		input := pt.Input{Credential: credential, Anchor: pt.Anchor{Issuer: ec.Issuer, KID: signer.KeyID(), Key: claims.Trust.Status.JWK, ValidFrom: &from, ValidUntil: &until}, Policy: pt.Policy{Now: snapshot.ObservedAt.Unix(), ExpectedSubject: original.Policy.ExpectedSubject, Issuer: ec.Issuer, TrustURI: cfg.TrustURI, AuthorityMode: "CURRENT"}, Trust: &pt.Artifact{Availability: "AVAILABLE", JWS: tr}, Status: &pt.Artifact{Availability: "AVAILABLE", JWS: st}}
 		return claims, input
