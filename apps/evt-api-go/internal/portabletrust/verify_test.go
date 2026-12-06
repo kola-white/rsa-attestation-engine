@@ -88,6 +88,8 @@ func TestPortableTrustLifecycle(t *testing.T) {
 		// is not evidence of genuine organizational authority or live issuance.
 		g := in
 		g.Anchor.Synthetic = false
+		from, until := now-1000, now+10000
+		g.Anchor.ValidFrom, g.Anchor.ValidUntil = &from, &until
 		g.Policy.AllowSynthetic = false
 		gm := m
 		gm.Synthetic = false

@@ -41,10 +41,12 @@ type JWK struct {
 	Ops []string `json:"key_ops"`
 }
 type Anchor struct {
-	Issuer    string `json:"issuer"`
-	KID       string `json:"kid"`
-	Key       JWK    `json:"key"`
-	Synthetic bool   `json:"synthetic"`
+	Issuer     string `json:"issuer"`
+	KID        string `json:"kid"`
+	Key        JWK    `json:"key"`
+	Synthetic  bool   `json:"synthetic"`
+	ValidFrom  *int64 `json:"validFrom,omitempty"`
+	ValidUntil *int64 `json:"validUntil,omitempty"`
 }
 type Policy struct {
 	Now              int64  `json:"now"`
@@ -348,6 +350,9 @@ func material(a *Artifact, s *State, k string) (string, string) {
 	return a.JWS, "VALID"
 }
 func manifestOK(m Manifest, in Input) bool {
+	if !anchorWindow(in.Anchor) || (in.Anchor.ValidFrom != nil && (m.Iat < *in.Anchor.ValidFrom || m.Exp > *in.Anchor.ValidUntil)) {
+		return false
+	}
 	if m.Issuer != in.Anchor.Issuer || m.Subject != in.Policy.TrustURI || m.Synthetic != in.Anchor.Synthetic || m.Profile != Profile || m.CredentialIssuer != in.Policy.Issuer || m.VCT != VCT || !times(m.Iat, m.Exp) || m.Iat > in.Policy.Now || m.Version < 1 || m.Version > safeMax || len(m.Keys) == 0 || len(m.Keys) > 32 || len(m.Authority) > 128 || !uri(m.Status.URI) || m.Status.Issuer == "" || m.Status.Purpose != "revocation" {
 		return false
 	}
@@ -393,7 +398,7 @@ func blank(in Input) Result {
 func Verify(in Input, s *State) (Result, error) {
 	r := blank(in)
 	p := in.Policy
-	if s == nil || !number(p.Now) || p.Now == 0 || !number(max(p.MaxStatusAge)) || !number(max(p.MaxTrustAge)) || !number(p.MinTrustVersion) || !number(p.MinStatusVersion) || !uri(p.TrustURI) || p.Issuer == "" || (p.AuthorityMode != "ISSUANCE_TIME" && p.AuthorityMode != "CURRENT") || in.Anchor.Issuer == "" || in.Anchor.KID != in.Anchor.Key.KID || (in.Anchor.Synthetic && !p.AllowSynthetic) {
+	if s == nil || !anchorWindow(in.Anchor) || !number(p.Now) || p.Now == 0 || !number(max(p.MaxStatusAge)) || !number(max(p.MaxTrustAge)) || !number(p.MinTrustVersion) || !number(p.MinStatusVersion) || !uri(p.TrustURI) || p.Issuer == "" || (p.AuthorityMode != "ISSUANCE_TIME" && p.AuthorityMode != "CURRENT") || in.Anchor.Issuer == "" || in.Anchor.KID != in.Anchor.Key.KID || (in.Anchor.Synthetic && !p.AllowSynthetic) {
 		return r, errors.New("invalid trusted policy")
 	}
 	sc := scope(in)
@@ -566,6 +571,15 @@ func Verify(in Input, s *State) (Result, error) {
 		r.Credential.Status = "REVOKED"
 	}
 	return finish()
+}
+
+// Bounds are trusted anchor configuration, not learned from a signed token.
+// Legacy synthetic callers may omit them; genuine presentation requires them.
+func anchorWindow(a Anchor) bool {
+	if a.ValidFrom == nil && a.ValidUntil == nil {
+		return true
+	}
+	return a.ValidFrom != nil && a.ValidUntil != nil && times(*a.ValidFrom, *a.ValidUntil)
 }
 
 // finalize is the decision linearization boundary for both retained artifacts.

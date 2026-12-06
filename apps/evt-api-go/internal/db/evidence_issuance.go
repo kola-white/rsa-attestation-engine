@@ -13,6 +13,7 @@ import (
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/authority"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/credential"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
+	hp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/holderpresentation"
 )
 
 // IssuanceEngine holds no key when used as an independent verifier. Runtime
@@ -20,6 +21,9 @@ import (
 type IssuanceEngine struct {
 	DB     *DB
 	Signer ec.Signer
+	// Set by the production issuance route, never by the request body. Legacy
+	// direct-engine fixtures remain verifiable without silently gaining binding.
+	RequirePortable bool
 }
 type IssuanceResult struct {
 	CredentialID string `json:"credentialId"`
@@ -153,7 +157,15 @@ func (e *IssuanceEngine) Issue(ctx context.Context, principal, request, employer
 			return ec.ErrUnavailable
 		}
 		var raw []byte
-		if err := tx.QueryRow(ctx, `SELECT prepare_bound_issuance($1,$2,$3,$4)`, principal, request, employer, e.Signer.KeyID()).Scan(&raw); err != nil {
+		prepare := `SELECT prepare_bound_issuance($1,$2,$3,$4)`
+		if e.RequirePortable {
+			var available bool
+			if err := tx.QueryRow(ctx, `SELECT to_regprocedure('prepare_portable_issuance(uuid,uuid,text,text)') IS NOT NULL`).Scan(&available); err != nil || !available {
+				return ec.ErrUnavailable
+			}
+			prepare = `SELECT prepare_portable_issuance($1,$2,$3,$4)`
+		}
+		if err := tx.QueryRow(ctx, prepare, principal, request, employer, e.Signer.KeyID()).Scan(&raw); err != nil {
 			return err
 		}
 		var wire struct {
@@ -161,6 +173,8 @@ func (e *IssuanceEngine) Issue(ctx context.Context, principal, request, employer
 			Snapshot, Manifest string
 			Now, ExpiresAt     time.Time
 			Key                wireKey
+			HolderJWK          map[string]any
+			Status             *ec.CredentialStatus
 		}
 		if err := json.Unmarshal(raw, &wire); err != nil {
 			return err
@@ -182,7 +196,15 @@ func (e *IssuanceEngine) Issue(ctx context.Context, principal, request, employer
 		if err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&wire.Now); err != nil {
 			return err
 		}
-		claims, rawCredential, err := ec.IssueLocked(ctx, ec.Prepared{Context: wire.Context, Snapshot: wire.Snapshot, Manifest: wire.Manifest, Employment: employment, Key: key, Authority: snapshot, Now: wire.Now, ExpiresAt: wire.ExpiresAt}, e.Signer)
+		prepared := ec.Prepared{Context: wire.Context, Snapshot: wire.Snapshot, Manifest: wire.Manifest, Employment: employment, Key: key, Authority: snapshot, Now: wire.Now, ExpiresAt: wire.ExpiresAt}
+		if e.RequirePortable {
+			prepared.HolderPublicKey, err = hp.ParseHolderJWK(wire.HolderJWK)
+			if err != nil || wire.Status == nil {
+				return ec.ErrIneligible
+			}
+			prepared.Status = wire.Status
+		}
+		claims, rawCredential, err := ec.IssueLocked(ctx, prepared, e.Signer)
 		if err != nil {
 			return err
 		}

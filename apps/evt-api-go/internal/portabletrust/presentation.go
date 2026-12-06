@@ -27,7 +27,7 @@ func bindEvaluator(in Input, state *State, synthetic bool) hp.CredentialEvaluato
 		// Match the independent presentation engine's unclassified error result.
 		// A rejected adapter context must not label evidence as genuine.
 		denied.Synthetic = true
-		if base.Credential != in.Credential || base.Policy.Now != in.Policy.Now || base.Policy.ExpectedSubject != in.Policy.ExpectedSubject || in.Anchor.Synthetic != synthetic || (!synthetic && in.Policy.AllowSynthetic) {
+		if base.Credential != in.Credential || base.Policy.Now != in.Policy.Now || base.Policy.ExpectedSubject != in.Policy.ExpectedSubject || in.Anchor.Synthetic != synthetic || (!synthetic && (in.Policy.AllowSynthetic || in.Anchor.ValidFrom == nil || in.Anchor.ValidUntil == nil)) {
 			return denied, errors.New("presentation context mismatch")
 		}
 		r, e := Verify(in, state)

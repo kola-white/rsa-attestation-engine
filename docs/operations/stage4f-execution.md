@@ -4,7 +4,119 @@ Status: **in progress; genuine acceptance is not established**. The governing
 authorization is the owner's consolidated Stage 4F authorization, December 6,
 2026. This ledger is a resumable checkpoint, not an acceptance declaration.
 
-## Baseline and active operational state
+## Current checkpoint — December 6, 2026
+
+The signer-continuity increment is integrated in [PR #158](https://github.com/kola-white/rsa-attestation-engine/pull/158).
+Reviewed head: `80a00b70e6ad4f729452bdf1afd9ca18b9590772`.
+Squash/main and production: `08451eea94b4cea06681ed424e74e31a64a0f04d`.
+Both trees are `5dcaf688c728e668a05f6d8f4962ca8e98683fdd`.
+
+`issuer-prod-2026-12` is now the active, read-only mounted production signer.
+The old key is retired from active application selection, **not revoked or
+deleted**; its registration expiry and historical public material are preserved.
+The new registration expires January 5, 2027, 15:10:59 UTC and preserves the
+24-hour claim-lifetime cap. This is technical Cvera key eligibility, not employer
+authority or approval of a personal claim.
+
+The interrupted activation request was reconciled read-only: it had not executed.
+The subsequent controlled activation passed health, exact-release, mount and
+effective-pool checks. Post-activation managed TLS, pool controls, retained-source
+fence and protected-record fingerprints passed. Public API/auth/denial, Vercel
+Production and origin/CDN release checks passed. No genuine credential issuance
+or genuine authority/status projection was performed.
+
+- Pre-merge [CI](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47666865590): success.
+- Post-merge [CI/API deployment](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47667524100): success, attempt 2.
+  Attempt 1 was cancelled after its holder-interoperability step stalled for over
+  24 minutes; that same step took six seconds pre-merge and the fresh local
+  reproduction passed. Logs were retained. One same-commit retry completed every
+  required check and deployment. The stall's underlying cause is unestablished;
+  it was not waived or classified as a successful test.
+- [Spaces publication](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47667524138): success.
+- No separate GitGuardian result was reported; none is represented as PASS and
+  no exception or security-control reconfiguration was introduced.
+
+Current local development branch: `feat/stage4f-genuine-portable-issuance`.
+Its next increment is **local only**, not deployed:
+
+The validated portable issuance checkpoint was committed as `cd4afc7`; baseline
+reconciliation commit `d1aea27` preserves that exact tree while incorporating
+the squash-merged signer baseline. Local main now includes `08451ee`.
+
+- Migration 000023: subject-owned durable proof challenges, immutable confirmed
+  holder keys, non-cycling status allocation and revocation projection. No cohort,
+  authority or credential is seeded by the migration. **Not applied to production.**
+- The production issuance handler requires portable preparation; paired signed
+  holder/status fields reuse the existing locked issuance engine. Historical
+  unbound artifacts keep their existing verification path.
+- Bare holder-bound credentials cannot obtain `VERIFIED` through the old
+  credential-only API. Failed evidence checks are not falsely called revocation.
+- Genuine presentation requires explicitly bounded trusted-anchor eligibility.
+  Signed trust-token expiry cannot exceed that configured window.
+- Independent Go verification persists replay and authenticated version state
+  before output, through a private operator-selected `--state-dir`. The existing
+  replay snapshot API is reused; MCP-01 synthetic guards remain unchanged.
+- JavaScript genuine verification reuses the existing protected retained session.
+- Migration 000024 adds expiring, immutable, request-and-claim-scoped issuer
+  access. It preserves existing organization assignments without requiring a
+  new reviewer to receive organization-wide access. Scope changes, expiry,
+  revocation and inactive/non-reviewer principals deny access. Existing authority,
+  independent review, signer and holder gates still apply. No principal or grant
+  is seeded. **Not applied to production.**
+- Its owner-only manual dispatch operation records the existing pending-review
+  transition and audit event. Runtime cannot execute it. Dispatch neither
+  approves evidence nor establishes authority or issues a credential.
+- Holder preview and release now reuse protected retained trust state. A local
+  authorization ticket is consumed before a presentation success receipt; it
+  cannot authorize another release after restart. The genuine-policy file CLI
+  requires explicit local policy and uses its operating-system clock. Received
+  material cannot replace roots, policy, expected subject or evaluation time.
+
+Latest local checks: 19 database/HTTP tests/subtests passed with zero skips;
+isolated Node 20 policy tests passed 15 vector scenarios plus four retained-state
+scenarios, with 44 matching evaluations. Separate Go processes and JavaScript
+retained sessions deny replay and reject old GOOD material after known revocation.
+The affected Stage 4E regression passed 37 tests/six independent evaluations.
+These are synthetic engineering tests, **not genuine lifecycle acceptance**.
+
+The subsequent scoped-access/manual-dispatch suite passed 23 tests/subtests,
+zero skips. An initial dispatch test exposed a missing *fixture* column used by
+the existing production AUTO dispatch path; the minimal fixture now explicitly
+includes that column. The first full regression then exposed an older workflow
+fixture that omitted portable preparation/holder binding and expected bare
+`VERIFIED`. It returned 503 as required by the new portable handler (614 other
+tests/subtests passed). The test now completes real proof binding and requires
+bare-credential REVIEW with no disclosed claim/commitment. These failures were
+not waived. The final full Go rerun passed **615 tests/subtests, zero skips**;
+see [the result](../validation/stage4f/go-portable-regression.json).
+Vet and API build passed. Focused race checks passed for the retained verifier,
+holder presentation, portable trust, evidence credential and MCP verifier
+packages. The first race invocation included a nonexistent `mcpadapter` path;
+the four real packages passed and the actual `mcpverify` package passed separately.
+
+The expanded holder regression passed 40 tests (previously 37; three retained
+holder authorization tests added), with six matching independent evaluations.
+Isolated Node 20 policy validation passed 15 vectors, four retained scenarios,
+44 matching Go/JavaScript evaluations and four separate CLI checks. CLI checks
+cover protected preview output, genuine-policy verification, replay denial and
+refusal of received material containing policy overrides. All inputs are
+ephemeral synthetic test material, including those exercising genuine-policy
+classification. No fresh physical-device or actual genuine lifecycle acceptance
+is claimed.
+
+Unavoidable owner inputs remain in private drafts at
+`~/Cvera-Recovery/stage4f/owner-input/`: real organizational records/delegation,
+the separate reviewer's acceptance and actual decision, and exact holder consent.
+Case-review access does not confer issuance permission. The separate non-claimant
+issuer mandate is included in the private delegation draft; no grant is inferred.
+
+Latest owner-reported headroom: 34% five-hour, 64% weekly; no live consumption
+counter is available. No sensitive operation remains in progress. Next actions:
+preserve this local checkpoint, synchronize its baseline with the integrated main,
+finish governed publication and renewal/supersession integration, then perform
+genuine acceptance only when the authority/reviewer/consent dependencies are met.
+
+## Initial baseline and preparation history
 
 - Initial local main, origin/main and production checkout:
   `0e12d15144b9ccb9047f7d6d9ff6c4359841179b`.
@@ -149,6 +261,46 @@ as a starting point; their historical separate engineering authorization gates
 are superseded by this Stage 4F authorization, **not** their legitimacy checks.
 No completed form, signature, personal document or account credential belongs in
 chat, Git, CI artifacts or public trust publication.
+
+## Independent genuine-policy file exchange
+
+`interoperability/stage4f/holder-cli.mjs` reuses the Stage 4E vault, disclosure,
+presentation, report and retained-session implementations. It is local tooling,
+not a remotely accessible service, and does not confer organizational authority.
+Use a separate private state location for each holder and each verifier. Keep
+configuration files mode 0600 and state/output directories mode 0700.
+
+An operator-installed JSON configuration contains exactly `anchor`, `policy`,
+`credential`, `material`, `request`, `verifiers` and `state`. The first two are
+explicit trusted inputs with synthetic acceptance disabled and bounded anchor
+eligibility. The other fields are local paths. `material` contains only
+`trustMaterial` and `statusMaterial`; it cannot install policy or roots. Real
+trust inputs must be established through the governed activation workstream,
+which remains incomplete. Do not turn a test anchor into genuine authority.
+
+```sh
+node interoperability/stage4f/holder-cli.mjs preview /private/path/holder-config.json /private/path/preview.json
+node interoperability/stage4f/holder-cli.mjs present /private/path/holder-config.json /private/path/preview.json CONFIRMED_PREVIEW_ID /private/path/holder.vault /private/path/presentation.sd-jwt
+node interoperability/stage4f/holder-cli.mjs verify /private/path/verifier-config.json /private/path/presentation.sd-jwt
+```
+
+The holder must inspect the actual claims, verifier and disclosure scope in the
+protected preview file and explicitly confirm its ID. An agent copying that ID
+is not holder consent. Decline by not invoking `present`. Supply the vault
+passphrase only through the established protected stdin/credential mechanism,
+never an argument, shell history or chat. The verifier needs no vault,
+passphrase, application account, database access or signing key. Existing
+Stage 4E exact-byte retention/export and encrypted-vault setup remain reusable.
+
+State is single-machine, exclusively locked, flushed and atomically replaced
+before returning success. It retains up to 1,000 input packets and is not a
+distributed store or protection against malicious restoration of an entire old
+state backup. Ambiguous errors retain the lock; preserve state and output files
+for reconciliation, rather than deleting locks or automatically retrying.
+Protected preview/output files can contain the fully disclosed credential's
+personal and technical identifiers; do not commit or log them. A verifier can
+retain information after authorized disclosure. Cross-device key recovery and
+new mobile transport are not added by this increment.
 
 ## Pending engineering and exact next actions
 

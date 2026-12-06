@@ -133,6 +133,9 @@ function artifact(a, s, k) {
   if (a.availability !== "AVAILABLE" || !a.jws) return ["", "INVALID"];
   return [a.jws, "VALID"];
 }
+const anchorWindow = (a) =>
+  (a.validFrom === undefined && a.validUntil === undefined) ||
+  (int(a.validFrom) && int(a.validUntil) && a.validUntil > a.validFrom);
 function manifest(m, i) {
   fields(m, [
     "iss",
@@ -149,6 +152,8 @@ function manifest(m, i) {
     "status",
   ]);
   if (
+    !anchorWindow(i.anchor) ||
+    (i.anchor.validFrom !== undefined && (m.iat < i.anchor.validFrom || m.exp > i.anchor.validUntil)) ||
     m.iss !== i.anchor.issuer ||
     m.sub !== i.policy.trustURI ||
     m.synthetic !== i.anchor.synthetic ||
@@ -241,6 +246,7 @@ export async function verify(i, state) {
     p = i.policy;
   if (
     !state ||
+    !anchorWindow(i.anchor) ||
     !int(p.now) ||
     !p.now ||
     !int(max(p.maxStatusAgeSeconds)) ||
@@ -545,7 +551,7 @@ function bindPresentationEvaluator(input, state, synthetic) {
       base.policy.now !== input.policy.now ||
       base.policy.expectedSubject !== input.policy.expectedSubject ||
       input.anchor.synthetic !== synthetic ||
-      (!synthetic && input.policy.allowSynthetic)
+      (!synthetic && (input.policy.allowSynthetic || input.anchor.validFrom === undefined || input.anchor.validUntil === undefined))
     )
       throw Error("presentation context mismatch");
     return (await verify(input, state)).credential;

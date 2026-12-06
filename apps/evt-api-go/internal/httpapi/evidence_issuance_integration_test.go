@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/auth"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/authority"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/credential"
 	evtdb "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/db"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evt"
@@ -337,12 +338,14 @@ func TestEvidenceIssuanceRevocationConcurrency(t *testing.T) {
 
 func TestEvidenceIssuanceHTTPAndEligibility(t *testing.T) {
 	x := issuanceSetup(t)
+	portableSetup(t, x)
 	engine := gin.New()
 	engine.Use(auth.GinRequireAuth(x.f.s.cfg.Auth.JWTSecret, x.f.s.cfg.Auth.Issuer, x.f.s.cfg.Auth.Audience))
 	module := &evt.Module{Candidate: &evt.CandidateHandlers{DB: x.engine.DB, Repo: &evt.Repo{DB: x.engine.DB}}, Employer: &evt.EmployerHandlers{DB: x.engine.DB, Repo: &evt.Repo{DB: x.engine.DB, Signer: x.engine.Signer.(*evt.AttestationSigner)}}}
 	module.Register(engine.Group("/v1"))
 	hr := employerToken(t, x.f.s, x.f.other, auth.RoleHRReviewer)
 	path := "/v1/employer/requests/" + x.request
+	bindPortableHolderHTTP(t, x, engine)
 	var eligibility requestbinding.Result
 	response := employerCall(engine, hr, "POST", path+"/evidence-eligibility", `{"employer_id":"binding-employer"}`)
 	evidenceStatus(t, response, 200)
@@ -362,8 +365,8 @@ func TestEvidenceIssuanceHTTPAndEligibility(t *testing.T) {
 		t.Fatal("missing issued credential", err)
 	}
 	outcome := ec.Verify(context.Background(), issued.Credential, x.f.principal, ec.Policy, time.Now().UTC(), &evtdb.IssuanceEngine{DB: x.engine.DB})
-	if outcome.Decision != verification.VerificationVerified {
-		t.Fatalf("HTTP artifact not independently verified: %+v", outcome)
+	if outcome.Decision != verification.VerificationReview || outcome.Reason != "HOLDER_BOUND_PRESENTATION_REQUIRED" || outcome.Signature != credential.EvidenceValid {
+		t.Fatalf("bare holder-bound artifact incorrectly accepted: %+v", outcome)
 	}
 	subjectToken := employerToken(t, x.f.s, x.f.principal, auth.RoleRequestor)
 	downloadPath := "/v1/requests/" + x.request + "/credential"
@@ -535,6 +538,7 @@ func TestEvidenceVerificationRevocationConcurrency(t *testing.T) {
 
 func TestEvidenceIssuanceNormalRequestToPortableClaim(t *testing.T) {
 	x := issuanceSetup(t)
+	portableSetup(t, x)
 	// Explicit workflow test scaffolding, not a claim about unexported production
 	// defaults/columns. The production restore rehearsal must establish these.
 	evidenceExec(t, x.f.pool, `ALTER TABLE evt_requests ALTER COLUMN request_id SET DEFAULT gen_random_uuid();ALTER TABLE evt_requests ADD COLUMN submitted_at timestamptz;ALTER TABLE evt_requests ADD COLUMN attestation_dispatched_at timestamptz`)
@@ -587,6 +591,9 @@ func TestEvidenceIssuanceNormalRequestToPortableClaim(t *testing.T) {
 	}
 	review, _ := json.Marshal(map[string]string{"decision": "APPROVED", "reason": "Independent contextual review", "bindingId": binding, "claimDigest": listing.Binding.Digest, "evidenceHash": evidenceDigest([]byte("a"))})
 	evidenceStatus(t, reviewRequest(x.f, x.f.other, "POST", base+"/"+init.Uploads[0].UploadID+"/review", string(review)), 200)
+	portableRequest := x
+	portableRequest.request, portableRequest.binding = request.RequestID, binding
+	bindPortableHolderHTTP(t, portableRequest, engine)
 	response := employerCall(engine, hr, "POST", "/v1/employer/requests/"+request.RequestID+"/issue-evidence", `{"employer_id":"binding-employer"}`)
 	evidenceStatus(t, response, 200)
 	var issued evtdb.IssuanceResult
@@ -603,8 +610,12 @@ func TestEvidenceIssuanceNormalRequestToPortableClaim(t *testing.T) {
 		t.Fatal("normal subject export mismatch")
 	}
 	out := ec.Verify(context.Background(), portable.Credential, x.f.principal, ec.Policy, time.Now().UTC(), &evtdb.IssuanceEngine{DB: x.engine.DB})
-	if out.Decision != verification.VerificationVerified || out.Commitment == nil || out.Commitment.RequestID != request.RequestID {
-		t.Fatal("normal request not independently verified", out)
+	if out.Decision != verification.VerificationReview || out.Reason != "HOLDER_BOUND_PRESENTATION_REQUIRED" || out.Signature != credential.EvidenceValid || out.Authority.Decision != authority.AuthorityAuthorized || out.Claim != nil || out.Commitment != nil {
+		t.Fatal("bare portable credential bypassed holder-bound presentation", out)
+	}
+	var bound bool
+	if err := x.f.pool.QueryRow(context.Background(), `SELECT request_id=$2 AND binding_id=$3 AND signed_claims->'cnf' IS NOT NULL AND signed_claims->'status' IS NOT NULL FROM evidence_issued_credentials WHERE credential_id=$1`, issued.CredentialID, request.RequestID, binding).Scan(&bound); err != nil || !bound {
+		t.Fatal("normal issued artifact lost its exact request or portable bindings", err)
 	}
 }
 
