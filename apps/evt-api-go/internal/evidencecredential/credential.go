@@ -7,9 +7,11 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -57,6 +59,21 @@ type Claims struct {
 	Evidence              Commitment                        `json:"evidence_binding"`
 	PolicyID              string                            `json:"verification_policy"`
 	CredentialFingerprint string                            `json:"credential_spki_sha256"`
+	Confirmation          *Confirmation                     `json:"cnf,omitempty"`
+	Status                *CredentialStatus                 `json:"status,omitempty"`
+}
+
+// Optional only for compatibility with earlier unbound artifacts. Production
+// portable issuance supplies both from trusted, locked persistence.
+type Confirmation struct {
+	JWK map[string]string `json:"jwk"`
+}
+type StatusListReference struct {
+	Index int64  `json:"idx"`
+	URI   string `json:"uri"`
+}
+type CredentialStatus struct {
+	List StatusListReference `json:"status_list"`
 }
 
 // KeyBinding is a trusted operator-established association. Neither a key in
@@ -119,6 +136,8 @@ type Prepared struct {
 	Authority          authority.AuthoritySnapshot
 	Key                KeyBinding
 	Now, ExpiresAt     time.Time
+	HolderPublicKey    *rsa.PublicKey
+	Status             *CredentialStatus
 }
 
 // IssueLocked must run inside the backend's locked transaction. Caller must
@@ -149,6 +168,19 @@ func IssueLocked(ctx context.Context, p Prepared, signer Signer) (Claims, string
 	now := p.Now.UTC().Truncate(time.Second)
 	end := p.ExpiresAt.UTC().Truncate(time.Second)
 	claims := Claims{RegisteredClaims: jwt.RegisteredClaims{Issuer: Issuer, Subject: p.Context.SubjectID, ID: uuid.NewString(), IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(end)}, VCT: VCT, ClaimType: credential.ClaimTypeEmploymentRole, Employment: p.Employment, Evidence: p.Context, PolicyID: Policy, CredentialFingerprint: p.Key.Fingerprint}
+	if p.HolderPublicKey != nil || p.Status != nil {
+		key := p.HolderPublicKey
+		if key == nil || key.N == nil || key.N.BitLen() < 3072 || key.E != 65537 || p.Status == nil {
+			return Claims{}, "", ErrIneligible
+		}
+		u, err := url.Parse(p.Status.List.URI)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || p.Status.List.Index < 0 || p.Status.List.Index > 9007199254740991 {
+			return Claims{}, "", ErrIneligible
+		}
+		claims.Confirmation = &Confirmation{JWK: map[string]string{"kty": "RSA", "n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "e": "AQAB"}}
+		status := *p.Status
+		claims.Status = &status
+	}
 	if !claims.valid() {
 		return Claims{}, "", ErrIneligible
 	}

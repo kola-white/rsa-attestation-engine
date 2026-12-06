@@ -63,8 +63,8 @@ export function exportCredential(source, target) {
   privateWrite(target, raw);
   return { mediaType: MEDIA, fingerprint: hash(raw), keyIncluded: false };
 }
-export async function preview(c, state) {
-  const result = await authorize(c.input, bindEvaluator(c.packet, state));
+export async function preview(c, state, evaluateCredential = bindEvaluator(c.packet, state)) {
+  const result = await authorize(c.input, evaluateCredential);
   if (
     result.verifierAuthentication !== "AUTHENTICATED" ||
     result.disclosureAuthorization !== "AUTHORIZED" ||
@@ -94,8 +94,8 @@ export async function preview(c, state) {
 }
 // Tickets are trusted holder-local state. Neither caller-provided claims nor old
 // consent can replace a fresh preview and an explicit confirmation of its ID.
-export async function release(c, state, key, ticket, confirmedID) {
-  const current = await preview(c, state);
+export async function release(c, state, key, ticket, confirmedID, evaluateCredential = bindEvaluator(c.packet, state)) {
+  const current = await preview(c, state, evaluateCredential);
   if (!ticket || ticket.id !== current.id || confirmedID !== current.id)
     throw Error("Preview changed; authorize again");
   const i = {
@@ -107,7 +107,7 @@ export async function release(c, state, key, ticket, confirmedID) {
       credentialHash: hash(c.input.base.credential),
     },
   };
-  return present(i, key, bindEvaluator(c.packet, state));
+  return present(i, key, evaluateCredential);
 }
 export function transaction(request) {
   const m = decodeJwt(request);
@@ -123,11 +123,12 @@ export async function evaluate(
   presentation,
   state = new State(),
   replay = new Store(),
+  evaluateCredential = bindEvaluator(c.packet, state),
 ) {
   return verifyPresentation(
     { ...c.input, presentation, transaction: transaction(c.input.request) },
     replay,
-    bindEvaluator(c.packet, state),
+    evaluateCredential,
   );
 }
 export async function request(verifier, key, now) {

@@ -16,6 +16,7 @@ type session struct {
 	Presentations []hp.Input `json:"presentations"`
 	Updates       []t.Input  `json:"updates"`
 	Mode          string     `json:"mode"`
+	Genuine       bool       `json:"genuine"` // trusted operator configuration, not a holder hint
 }
 
 func main() {
@@ -41,6 +42,9 @@ func main() {
 			c := s.Presentations[n]
 			calls := 0
 			resolved := t.BindEvaluator(in, state)
+			if s.Genuine {
+				resolved = t.BindGenuineEvaluator(in, state)
+			}
 			evaluate := func(base b.Input) (b.Result, error) {
 				calls++
 				if calls == 2 && n < len(s.Updates) {

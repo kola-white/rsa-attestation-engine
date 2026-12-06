@@ -7,6 +7,14 @@
       "alg": "RS256",
       "use": "sig",
       "kid": "issuer-prod-2026-10"
+    },
+    {
+      "kty": "RSA",
+      "n": "qkvxnnoEGW3LE-_dAxQRjdwG1nDNG9owODYSXglrA-FRLGykXb804BO_zsf3kdNlAf6jVRnzXigIbdR31Os9F8gM5YIu9ISSdQrTksFQiJBSpULQDF-DdfFP-NAGS340xWPWTu_SUPE8J5ZD2IJBo3pVwBrquja8qwOwvgrIYyA7upihYurLdlGds-HMZ_cYrMegShTVDoKviEccVn9ZPmr9UL1l30AAt7aYEv7nh2di14v684rsRYxpced1R1MfTaIzEptZaOgn2qiGQLcpIX8P8PNYnDDu7kSr7_IbQO5XO4TJFYKHSKEpcV8r2i-fcliXHiNBpawUSO0OTkw2jEXA3qyncQd6KJ8y86zqa1ZzLjwlr4N9bA1cqXvZsnwF6dB78qumzZzcz_W4_ZwqjeKIyd_wzIo_NWTo9jufTAeDX-hL0oqXPf3dSmFsDW93rAnvX47BO_VMT0YSs9e7qvpoBmgbNmAcdGF9uyXIwdv5pe0Rz4la8wxvGBK3rSA7",
+      "e": "AQAB",
+      "alg": "RS256",
+      "use": "sig",
+      "kid": "issuer-prod-2026-12"
     }
   ]
 }

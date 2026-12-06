@@ -107,6 +107,16 @@ jobs:
       - name: Verify local synthetic MCP integration on isolated Node 20
         run: python3 interoperability/mcp01/run.py --output .ci-evidence/mcp01-integration.json
 
+      - name: Verify Stage 4F policy paths on isolated Node 20
+        run: python3 interoperability/stage4f/run-policy-tests.py --output .ci-evidence/stage4f-policy.json
+
+      - name: Preserve Stage 4F synthetic policy regression evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage4f-policy-${{ github.sha }}
+          path: .ci-evidence/stage4f-policy.json
+          if-no-files-found: error
+
       - name: Preserve independent MCP acceptance evidence
         uses: actions/upload-artifact@v4
         with:

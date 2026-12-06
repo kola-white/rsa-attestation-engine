@@ -1,0 +1,9 @@
+{
+  "go": "1.26.11",
+  "exitCode": 0,
+  "passedTestsAndSubtests": 586,
+  "skippedTestsAndSubtests": 0,
+  "failed": [],
+  "localDatabaseOnly": true,
+  "log": "/private/tmp/cvera-stage4f-go-tests.jsonl"
+}

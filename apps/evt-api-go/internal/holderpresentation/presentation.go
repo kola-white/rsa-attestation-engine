@@ -1,4 +1,4 @@
-// Package holderpresentation implements a bounded, synthetic, fully disclosed
+// Package holderpresentation implements a bounded, fully disclosed
 // SD-JWT presentation contract. It has no network, database or production route.
 package holderpresentation
 
@@ -379,6 +379,9 @@ func VerifyWithEvaluator(in Input, s *Store, evaluate CredentialEvaluator) Resul
 	}
 	r.Transaction = "VALID"
 	r.Overall = "ACCEPTED_SYNTHETIC_PRESENTATION"
+	if !r.Base.Synthetic {
+		r.Overall = "ACCEPTED_PRESENTATION"
+	}
 	return r
 }
 
@@ -386,12 +389,11 @@ func VerifyWithEvaluator(in Input, s *Store, evaluate CredentialEvaluator) Resul
 // The caller supplies already-authorized claims and issuer-owned challenge state.
 // Possession is established before the callback can sign issuer-protected cnf.
 func IssueBound(claims jwt.MapClaims, intended *rsa.PublicKey, proof string, issuer, nonce string, now, expires int64, store *Store, sign func(jwt.MapClaims) (string, error)) (string, error) {
-	if intended == nil || intended.N == nil || intended.N.BitLen() < 3072 || intended.E != 65537 || now <= 0 || expires <= now || expires-now > 300 || len(nonce) < 22 || issuer == "" || claims["iss"] != issuer || store == nil || sign == nil {
+	if claims["iss"] != issuer || store == nil || sign == nil {
 		return "", errors.New("issuer context")
 	}
-	p, e := verify(proof, intended, "openid4vci-proof+jwt", "")
-	if e != nil || !optionalTimes(p, now) || p["aud"] != issuer || p["nonce"] != nonce || num(p, "iat") < 0 || num(p, "iat") > now || now-num(p, "iat") > 300 {
-		return "", errors.New("proof")
+	if err := ValidateIssuanceProof(intended, proof, issuer, nonce, now, expires); err != nil {
+		return "", err
 	}
 	if !store.Consume(issuer + "/" + nonce) {
 		return "", errors.New("proof replay")
@@ -406,4 +408,21 @@ func IssueBound(claims jwt.MapClaims, intended *rsa.PublicKey, proof string, iss
 		return "", err
 	}
 	return artifact, nil
+}
+
+// ParseHolderJWK accepts only the existing public RSA holder-key profile.
+func ParseHolderJWK(value any) (*rsa.PublicKey, error) { return jwk(value) }
+
+// ValidateIssuanceProof reuses the established proof profile. It does not grant
+// issuance authority or consume replay state. A database-backed caller must
+// atomically bind and consume its trusted challenge in the same transaction.
+func ValidateIssuanceProof(intended *rsa.PublicKey, proof, issuer, nonce string, now, expires int64) error {
+	if intended == nil || intended.N == nil || intended.N.BitLen() < 3072 || intended.E != 65537 || now <= 0 || expires <= now || expires-now > 300 || len(nonce) < 22 || issuer == "" {
+		return errors.New("issuer context")
+	}
+	p, e := verify(proof, intended, "openid4vci-proof+jwt", "")
+	if e != nil || !optionalTimes(p, now) || p["aud"] != issuer || p["nonce"] != nonce || num(p, "iat") < 0 || num(p, "iat") > now || now-num(p, "iat") > 300 {
+		return errors.New("proof")
+	}
+	return nil
 }
