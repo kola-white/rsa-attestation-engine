@@ -17,7 +17,7 @@ import { State } from "../stage4d/verify.mjs";
 import { Store, hash } from "../stage4c/verify.mjs";
 import { serve } from "./server.mjs";
 import { report } from "./report.mjs";
-import { verifyRetained } from "./session.mjs";
+import { verifyRetained, previewRetained, releaseRetained } from "./session.mjs";
 const root = path.resolve(import.meta.dirname, "../.."),
   dir = process.argv[2],
   binary = process.argv[3],
@@ -380,6 +380,22 @@ await test("retained-verifier-state-exclusive-lock", async () => {
   await assert.rejects(() =>
     verifyRetained(f("blocked.state"), contexts[0], presentations[0]),
   );
+});
+await test("retained-holder-preview-and-authorized-release", async () => {
+  const ticket = await previewRetained(f("holder.state"), contexts[0]);
+  const raw = await releaseRetained(f("holder.state"), contexts[0], key, ticket, ticket.id);
+  assert.equal((await evaluate(contexts[0], raw)).overall, "ACCEPTED_SYNTHETIC_PRESENTATION");
+});
+await test("retained-holder-separate-context-same-credential", async () => {
+  const ticket = await previewRetained(f("holder.state"), contexts[1]);
+  const raw = await releaseRetained(f("holder.state"), contexts[1], key, ticket, ticket.id);
+  assert.ok(raw.startsWith(credential));
+  assert.equal((await evaluate(contexts[1], raw)).overall, "ACCEPTED_SYNTHETIC_PRESENTATION");
+});
+await test("retained-holder-authorization-reuse-denied", async () => {
+  const ticket = await previewRetained(f("holder.state"), contexts[0]);
+  await assert.rejects(() => releaseRetained(f("holder.state"), contexts[0], key, ticket, ticket.id));
+  assert.equal(fs.existsSync(f("holder.state.lock")), true);
 });
 // Both engines evaluate identical public sessions, including revocation without
 // changing the original credential. No private key enters these sessions.

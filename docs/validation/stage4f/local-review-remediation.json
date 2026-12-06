@@ -1,0 +1,23 @@
+{
+  "scope": "local synthetic engineering only; no genuine authority acceptance",
+  "observedFailures": [
+    {
+      "check": "full Go regression before workflow fixture update",
+      "passedTestsAndSubtests": 614,
+      "failedTest": "TestEvidenceIssuanceNormalRequestToPortableClaim",
+      "result": "503 evidence_issuance_unavailable",
+      "remediation": "Apply portable fixture migration, complete holder proof via authenticated HTTP and require bare credential REVIEW; final suite passed 615 tests/subtests."
+    },
+    {
+      "check": "manual dispatch fixture",
+      "result": "42703 missing attestation_dispatched_at",
+      "remediation": "Minimal synthetic fixture now includes the existing production dispatch column; affected suite passed."
+    },
+    {
+      "check": "focused race invocation",
+      "result": "nonexistent internal/mcpadapter package",
+      "remediation": "Four valid packages passed race checks; actual MCP package is internal/mcpverify, checked separately."
+    }
+  ],
+  "newProductionOperations": false
+}

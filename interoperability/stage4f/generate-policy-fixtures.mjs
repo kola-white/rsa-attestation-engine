@@ -15,7 +15,8 @@ const jwk = (key, kid) => ({ ...key.publicKey.export({ format: "jwk" }), kid,
   alg: "RS256", use: "sig", key_ops: ["verify"] });
 const original = JSON.parse(fs.readFileSync(new URL("../stage4b/fixtures/vectors.json", import.meta.url)))
   .find(x => x.name === "fresh").input;
-const now = 1800000000, claims = decodeJwt(original.credential.slice(0, -1));
+const now = process.argv.includes("--live-clock") ? Math.floor(Date.now()/1000) : 1800000000,
+  claims = decodeJwt(original.credential.slice(0, -1));
 const uri = "https://status.stage4f-test.invalid/list";
 claims.iat = claims.nbf = now - 60;
 claims.exp = now + 7200;
