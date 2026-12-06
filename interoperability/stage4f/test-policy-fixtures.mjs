@@ -95,4 +95,6 @@ console.log(JSON.stringify({ syntheticTestMaterial: true, genuineAuthorityDemons
   vectorMatchingEvaluations: evaluations, retainedMatchingEvaluations: retainedEvaluations,
   matchingEvaluations: evaluations+retainedEvaluations,
   localCliChecks,
+  publicationProjectionScenarios: fixtures.publicationProjectionScenarios ?? 0,
+  credentialReuseScope: "two-contexts-and-replay fixture; the separate Go projection corpus retains its own unchanged synthetic credential",
   unchangedCredential: fixtures.unchangedCredential, genuinePolicyRetainedReplay: "PASS", goRestartReplay: "PASS", allPass: true }));

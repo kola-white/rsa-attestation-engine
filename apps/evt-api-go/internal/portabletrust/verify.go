@@ -4,7 +4,6 @@ package portabletrust
 
 import (
 	"bytes"
-	"compress/zlib"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -524,25 +523,8 @@ func Verify(in Input, s *State) (Result, error) {
 	}
 	decisionStatus = stRaw
 	statusScope = sc + "/status/" + m.Status.URI
-	var st StatusToken
-	if jwtPayload(stRaw, m.Status.JWK, "statuslist+jwt", &st) != nil || st.Issuer != m.Status.Issuer || st.Subject != ref.URI || st.Synthetic != in.Anchor.Synthetic || st.VCT != m.VCT || st.CredentialIssuer != m.CredentialIssuer || !times(st.Iat, st.Exp) || st.Iat > p.Now || st.TTL <= 0 || !number(st.TTL) || st.Version < 1 || !number(st.Version) || st.List.Bits != 1 {
-		r.Credential.Status = "INVALID"
-		return finish()
-	}
-	compressed, e := decode64(st.List.Lst)
-	if e != nil || len(compressed) > MaxBytes {
-		r.Credential.Status = "INVALID"
-		return finish()
-	}
-	compressedReader := bytes.NewReader(compressed)
-	zr, e := zlib.NewReader(compressedReader)
+	st, list, e := readStatus(stRaw, m, in)
 	if e != nil {
-		r.Credential.Status = "INVALID"
-		return finish()
-	}
-	list, e := io.ReadAll(io.LimitReader(zr, MaxBytes+1))
-	zr.Close()
-	if e != nil || compressedReader.Len() != 0 || len(list) < 16384 || len(list) > MaxBytes {
 		r.Credential.Status = "INVALID"
 		return finish()
 	}

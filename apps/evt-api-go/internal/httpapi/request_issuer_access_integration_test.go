@@ -16,8 +16,35 @@ func scopedIssuerSetup(t *testing.T) issuedFixture {
 	// column used by Repo.CandidateSubmit's accepted AUTO dispatch path.
 	evidenceExec(t, x.f.pool, `ALTER TABLE evt_requests ADD COLUMN IF NOT EXISTS attestation_dispatched_at timestamptz`)
 	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000024_request_scoped_issuer_access.sql"))
+	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000025_fresh_portable_issuer_mandate.sql"))
 	evidenceExec(t, x.f.pool, `UPDATE employer_hr_assignments SET revoked_at=clock_timestamp(),revoked_by='fixture',revocation_reason='replace broad fixture grant' WHERE principal_id=$1 AND revoked_at IS NULL`, x.f.other)
 	return x
+}
+
+func TestRequestScopedPortableRefusesLegacyAssignment(t *testing.T) {
+	x := issuanceSetup(t)
+	portableSetup(t, x)
+	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000024_request_scoped_issuer_access.sql"))
+	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000025_fresh_portable_issuer_mandate.sql"))
+	bindPortableHolder(t, x)
+	var legacyAllowed bool
+	ctx := context.Background()
+	if err := x.engine.DB.Pool.QueryRow(ctx, `SELECT check_employer_hr_assignment($1,'binding-employer')`, x.f.other).Scan(&legacyAllowed); err != nil || !legacyAllowed {
+		t.Fatal("fixture must retain its legacy assignment", err)
+	}
+	if _, err := x.engine.Issue(ctx, x.f.other, x.request, "binding-employer"); err == nil {
+		t.Fatal("legacy organization assignment promoted into fresh portable mandate")
+	}
+	for _, sql := range []string{`SELECT require_scoped_portable_issuer(NULL,NULL,NULL)`, `SELECT prepare_portable_issuance_before_scoped(NULL,NULL,NULL,NULL)`, `SELECT commit_bound_issuance_before_scoped(NULL,NULL,NULL,NULL,NULL,NULL)`} {
+		_, err := x.engine.DB.Pool.Exec(ctx, sql)
+		if state, ok := err.(interface{ SQLState() string }); !ok || state.SQLState() != "42501" {
+			t.Fatal("private helper did not reject runtime at the privilege boundary", err)
+		}
+	}
+	grantScopedIssuer(t, x, x.f.other, "1 hour")
+	if _, err := x.engine.Issue(ctx, x.f.other, x.request, "binding-employer"); err != nil {
+		t.Fatal("fresh mandate did not authorize unchanged, independently reviewed claim", err)
+	}
 }
 
 func grantScopedIssuer(t *testing.T, x issuedFixture, principal, duration string) {
