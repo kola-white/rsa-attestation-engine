@@ -64,11 +64,24 @@ issuance evidence**. Local changes still require final review and integration.
   16 publication/distribution checks passed.
 - Stage 4E isolated Node 20 regression: 37 tests, six matching independent
   evaluations passed. No new physical-device run was performed or claimed.
-- New isolated Node 20 policy-path exercise: 12 scenarios, 30 matching Go/JS
+- New isolated Node 20 policy-path exercise: 13 scenarios, 32 matching Go/JS
   evaluations passed, including two presentations, replay, stale/revoked status,
   retained rollback detection, adapter separation and human outcome consistency.
   The first native run exposed an adapter-error classification mismatch; it was
   corrected and the final isolated exercise passed.
+- First PR #158 CI failed on an existing malformed-status vector after typed
+  issuance status fields were added: Go categorized the malformed reference as
+  claim-binding failure while JavaScript retained the separate status failure.
+  Core binding now decodes only its own fields; status and holder confirmation
+  remain validated by their respective layers. The complete Stage 4D isolated
+  suite and the expanded policy exercise passed after remediation. The failure
+  was not waived, and remote revalidation remains mandatory.
+- Fresh read-only production checkpoint confirmed managed TLS, unchanged pool
+  controls, the retained source fence and unchanged protected-record digests.
+  The short startup-log window no longer contained pool metadata; the validator
+  reused the accepted IR-06 effective-limit observation only after confirming
+  the identical image and uninterrupted container start. No production setting
+  was changed to obtain this evidence.
 - Full Go regression checkpoint: 586 tests/subtests passed, zero skips, using a
   disposable bounded local PostgreSQL 16 database; it was removed afterward.
   Subsequent holder/status additions passed their affected package tests.

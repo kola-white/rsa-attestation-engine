@@ -2,8 +2,8 @@
   "syntheticTestMaterial": true,
   "genuineAuthorityDemonstrated": false,
   "node": "v20.20.2",
-  "cases": 12,
-  "matchingEvaluations": 30,
+  "cases": 13,
+  "matchingEvaluations": 32,
   "unchangedCredential": true,
   "allPass": true,
   "isolation": {

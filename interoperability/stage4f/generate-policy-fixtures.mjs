@@ -64,6 +64,10 @@ for (let n = 0; n < 2; n++) {
 const cases = [];
 const core = (name, input, expected) => cases.push({ name, inputs: [input], expected: [expected] });
 core("good", packet, { "credential.credentialStatus": "GOOD" });
+const malformedReference = structuredClone(packet);
+malformedReference.credential = (await sign({ ...claims, status: "malformed" }, issuer, "dc+sd-jwt", "issuer")) + "~";
+core("malformed-status-preserves-claim-binding", malformedReference,
+  { "credential.claimBinding": "VALID", "credential.credentialStatus": "INVALID" });
 for (const age of [899, 900, 901]) {
   const p = structuredClone(packet);
   p.policy.now += age;

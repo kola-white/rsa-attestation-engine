@@ -216,7 +216,16 @@ func verify(in Input, fixtures bool) (Result, error) {
 		return finish()
 	}
 	var c ec.Claims
-	b, _ := json.Marshal(m)
+	// Holder confirmation and status have separate validators and outcomes. Do
+	// not let a malformed optional status index change claim-binding taxonomy
+	// merely because issuance now has typed holder/status fields.
+	bindingClaims := make(map[string]any, len(m))
+	for name, value := range m {
+		if name != "cnf" && name != "status" {
+			bindingClaims[name] = value
+		}
+	}
+	b, _ := json.Marshal(bindingClaims)
 	errClaims := json.Unmarshal(b, &c)
 	valid := errClaims == nil && in.Policy.ExpectedSubject != "" && c.Subject == in.Policy.ExpectedSubject && c.Subject == c.Evidence.SubjectID && c.Employment.EmployerID != "" && c.Employment.EmployerID == c.Evidence.EmployerID && strings.TrimSpace(c.Employment.Title) != "" && c.Evidence.CaseID != "" && c.Evidence.ManualPolicy == ec.ManualPolicy && c.Evidence.AuthorityGrantID != "" && c.CredentialFingerprint == ec.Fingerprint(k)
 	for _, v := range []string{c.Subject, c.ID, c.Evidence.RequestID, c.Evidence.BindingID, c.Evidence.ManifestID} {
