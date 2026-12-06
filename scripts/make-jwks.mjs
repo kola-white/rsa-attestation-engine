@@ -5,6 +5,7 @@ import { exportJWK } from "jose";
 
 const INPUTS = [
   "keys/public/issuer-prod-2026-10.pub.pem",
+  "keys/public/issuer-prod-2026-12.pub.pem",
 ];
 
 const OUT_PATH = "trust/jwks.json";

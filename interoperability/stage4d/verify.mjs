@@ -530,12 +530,22 @@ export async function inspectPublication(
 
 // This factory is trusted integration code, never a serialized hint from a holder.
 export function bindEvaluator(input, state) {
+  return bindPresentationEvaluator(input, state, true);
+}
+
+// Explicit trusted choice; a credential/request cannot select genuine policy.
+export function bindGenuineEvaluator(input, state) {
+  return bindPresentationEvaluator(input, state, false);
+}
+
+function bindPresentationEvaluator(input, state, synthetic) {
   return async (base) => {
     if (
       base.credential !== input.credential ||
       base.policy.now !== input.policy.now ||
       base.policy.expectedSubject !== input.policy.expectedSubject ||
-      !input.anchor.synthetic
+      input.anchor.synthetic !== synthetic ||
+      (!synthetic && input.policy.allowSynthetic)
     )
       throw Error("presentation context mismatch");
     return (await verify(input, state)).credential;

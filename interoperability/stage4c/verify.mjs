@@ -336,7 +336,9 @@ export async function verify(i, store, evaluate = baseVerify) {
       return r;
     }
     r.transactionBinding = "VALID";
-    r.overall = "ACCEPTED_SYNTHETIC_PRESENTATION";
+    r.overall = r.credential.synthetic
+      ? "ACCEPTED_SYNTHETIC_PRESENTATION"
+      : "ACCEPTED_PRESENTATION";
     return r;
   } catch {
     return r;

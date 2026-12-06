@@ -175,4 +175,8 @@ no token or private key. Run from root with existing dependencies:
 node --import ./node_modules/tsx/dist/loader.mjs interoperability/stage4b/legacy-diagnostic.mjs
 ```
 
-Correction/deprecation of that legacy implementation is not included here.
+Stage 4F now excludes this legacy entry point from reliance decisions. It always
+returns `ok: false`, `code: LEGACY_VERIFIER_UNSUPPORTED`, without network access
+or credential logging. Existing historical diagnostic evidence remains unchanged.
+Use the portable trust and holder-presentation engines for supported verification;
+the legacy unsigned JSON trust files cannot establish genuine current authority.

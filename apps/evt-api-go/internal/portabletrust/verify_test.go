@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -78,6 +79,46 @@ func TestPortableTrustLifecycle(t *testing.T) {
 		return sign(StatusToken{Issuer: m.Status.Issuer, Subject: m.Status.URI, Iat: now, Exp: now + 3600, TTL: 900, Version: v, Synthetic: true, VCT: VCT, CredentialIssuer: ec.Issuer, List: List{1, base64.RawURLEncoding.EncodeToString(buf.Bytes())}}, "statuslist+jwt")
 	}
 	in.Status = &Artifact{"AVAILABLE", makeStatus(1, false)}
+	t.Run("explicit-genuine-adapter-boundary", func(t *testing.T) {
+		base := b.Input{Credential: in.Credential, Policy: src.Policy}
+		if _, err := BindGenuineEvaluator(in, NewState())(base); err == nil {
+			t.Fatal("synthetic anchor accepted by genuine adapter")
+		}
+		// Synthetic test keys/data exercising a non-synthetic policy path; this
+		// is not evidence of genuine organizational authority or live issuance.
+		g := in
+		g.Anchor.Synthetic = false
+		g.Policy.AllowSynthetic = false
+		gm := m
+		gm.Synthetic = false
+		g.Trust = &Artifact{"AVAILABLE", sign(gm, "cvera-trust-material+jwt")}
+		body, err := base64.RawURLEncoding.DecodeString(strings.Split(in.Status.JWS, ".")[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var status StatusToken
+		if json.Unmarshal(body, &status) != nil {
+			t.Fatal("status test setup")
+		}
+		status.Synthetic = false
+		g.Status = &Artifact{"AVAILABLE", sign(status, "statuslist+jwt")}
+		result, err := BindGenuineEvaluator(g, NewState())(base)
+		if err != nil || result.Synthetic || !result.Eligible {
+			t.Fatalf("genuine policy path: %+v %v", result, err)
+		}
+		if _, err := BindEvaluator(g, NewState())(base); err == nil {
+			t.Fatal("synthetic adapter accepted genuine anchor")
+		}
+		changed := base
+		changed.Policy.Now++
+		if _, err := BindGenuineEvaluator(g, NewState())(changed); err == nil {
+			t.Fatal("unbound evaluation clock accepted")
+		}
+		g.Policy.AllowSynthetic = true
+		if _, err := BindGenuineEvaluator(g, NewState())(base); err == nil {
+			t.Fatal("synthetic permission accepted in genuine context")
+		}
+	})
 	state := NewState()
 	r, e := Verify(in, state)
 	if e != nil || r.Overall != "ELIGIBLE_WITHOUT_HOLDER" {

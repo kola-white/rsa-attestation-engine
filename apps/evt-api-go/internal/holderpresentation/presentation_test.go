@@ -174,6 +174,22 @@ func TestReciprocalPresentation(t *testing.T) {
 			t.Fatal("old verifier acquired assurance")
 		}
 	})
+	t.Run("trusted-evaluator-classification", func(t *testing.T) {
+		// Synthetic test data only: classification follows the trusted evaluator,
+		// never a field supplied by the credential holder or request.
+		evaluate := func(input b.Input) (b.Result, error) {
+			r, err := b.Verify(input)
+			r.Synthetic = false
+			return r, err
+		}
+		r := VerifyWithEvaluator(in, NewStore(), evaluate)
+		if r.Overall != "ACCEPTED_PRESENTATION" || r.Base.Synthetic {
+			t.Fatalf("wrong trusted classification: %+v", r)
+		}
+		if Verify(in, NewStore()).Overall != "ACCEPTED_SYNTHETIC_PRESENTATION" {
+			t.Fatal("default synthetic classification changed")
+		}
+	})
 	t.Run("malformed-holder-private-key", func(t *testing.T) {
 		out, _, err := Present(in, &rsa.PrivateKey{})
 		if err == nil || out != "" {

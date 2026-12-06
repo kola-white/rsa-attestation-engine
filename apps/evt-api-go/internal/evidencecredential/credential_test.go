@@ -82,6 +82,50 @@ func TestBoundCredentialIndependentVerification(t *testing.T) {
 		t.Fatal("existing SD-JWT adapter compatibility", err, normalized.Errors)
 	}
 	original := ec.Facts{Key: p.Key, Claims: claims, TokenDigest: ec.Digest([]byte(raw)), Snapshot: p.Snapshot, Manifest: p.Manifest, KnownStatus: true, BindingValid: true, Authority: p.Authority}
+	t.Run("portable-holder-and-status-are-issuer-protected", func(t *testing.T) {
+		holder, err := rsa.GenerateKey(rand.Reader, 3072)
+		if err != nil {
+			t.Fatal(err)
+		}
+		portable := p
+		portable.HolderPublicKey = &holder.PublicKey
+		portable.Status = &ec.CredentialStatus{List: ec.StatusListReference{Index: 37, URI: "https://status.example.invalid/list"}}
+		bound, token, err := ec.IssueLocked(context.Background(), portable, s)
+		if err != nil || bound.Confirmation == nil || bound.Status == nil {
+			t.Fatalf("binding failed: %v", err)
+		}
+		if bound.Confirmation.JWK["n"] != base64.RawURLEncoding.EncodeToString(holder.N.Bytes()) || bound.Status.List.Index != 37 {
+			t.Fatal("incorrect binding")
+		}
+		normalized, err := adapter.VerifyAndNormalize(context.Background(), []byte(token), credential.VerificationOptions{Now: now})
+		if err != nil || normalized.Cryptographic.Signature != credential.EvidenceValid {
+			t.Fatal("portable profile integrity", err)
+		}
+		if claims.Confirmation != nil || claims.Status != nil {
+			t.Fatal("historical claims mutated")
+		}
+		for _, name := range []string{"missing-status", "missing-holder", "negative-index", "untrusted-uri"} {
+			t.Run(name, func(t *testing.T) {
+				invalid := portable
+				status := *portable.Status
+				invalid.Status = &status
+				switch name {
+				case "missing-status":
+					invalid.Status = nil
+				case "missing-holder":
+					invalid.HolderPublicKey = nil
+				case "negative-index":
+					invalid.Status.List.Index = -1
+				case "untrusted-uri":
+					invalid.Status.List.URI = "http://status.example.invalid/list"
+				}
+				_, artifact, err := ec.IssueLocked(context.Background(), invalid, s)
+				if err == nil || artifact != "" {
+					t.Fatal("invalid portable binding signed")
+				}
+			})
+		}
+	})
 	for _, condition := range []string{"valid", "bad-signature", "signature-only", "authority-unavailable", "authority-revoked", "wrong-employer-authority", "issuer-mismatch", "subject-mismatch", "key-revoked", "wrong-key", "claim-revoked", "status-unknown", "binding-revoked", "changed-claims", "manifest-mismatch", "snapshot-mismatch", "expired", "unknown-policy", "token-mismatch"} {
 		t.Run(condition, func(t *testing.T) {
 			f := original

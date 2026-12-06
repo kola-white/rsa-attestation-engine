@@ -1,0 +1,170 @@
+# Stage 4F execution ledger
+
+Status: **in progress; genuine acceptance is not established**. The governing
+authorization is the owner's consolidated Stage 4F authorization, December 6,
+2026. This ledger is a resumable checkpoint, not an acceptance declaration.
+
+## Baseline and active operational state
+
+- Initial local main, origin/main and production checkout:
+  `0e12d15144b9ccb9047f7d6d9ff6c4359841179b`.
+- Feature branch: `feat/stage4f-genuine-credential-lifecycle`.
+- Accepted IR-06 remains authoritative: managed `cvera-prod-db` is the sole
+  production database; the original instance remains fenced and retained.
+- December 6 read-only managed-database check: `issuer-prod-2026-10` is current
+  and unrevoked, expires December 10 at 00:00 UTC, claim lifetime 86,400 seconds.
+  Its registered SPKI matches the production key's derived public SPKI.
+- A replacement RSA-3072 key, `issuer-prod-2026-12`, was prepared in the existing
+  restricted host custody boundary. Only its public key entered this repository.
+  Its additive managed-database registration was verified current December 6,
+  15:10:59 UTC, through January 5, 2027, 15:10:59 UTC, preserving the existing
+  30-day registration window and 24-hour maximum claim lifetime.
+  **It is not yet activated or published.** The old key/registration is preserved.
+- No Stage 4F credential has been issued, no genuine authority/status material
+  published, and no Stage 4F production application change deployed.
+- Starting owner-reported headroom: five-hour allowance 100%, weekly 76%; reset
+  times and subsequent consumption are unavailable. These are not elapsed hours.
+
+Private operational evidence is retained under `~/Cvera-Recovery/stage4f/`:
+`initial-baseline.json`, `signer-preparation-intent.json` and
+`signer-preparation-result.json`. Do not put private evidence or secrets in Git.
+An existing preparation intent must be reconciled before retrying key creation.
+`signer-registration-intent.json` and `signer-registration-result.json` retain
+the attributable technical rotation basis and additive database receipt. This
+registration establishes no employer delegation or authority over the claim.
+
+## Implemented locally so far
+
+- Additive public key; configurable read-only signer mount with the existing
+  configuration retained as the default. No automatic key selection or renewal.
+- Signer loading rejects weak RSA and ambiguous/trailing PEM material.
+- Explicit genuine-policy adapters reuse the portable trust engine. Existing
+  synthetic adapters and MCP-01 remain synthetic. A trusted evaluator may return
+  `ACCEPTED_PRESENTATION`; synthetic acceptance retains its existing code.
+- Existing holder preview/release/evaluation functions accept a trusted local
+  evaluator, without allowing serialized holder input to install policy.
+- The established proof validator is reusable with database-backed challenge
+  consumption. The issuer can sign paired holder-key/status bindings supplied
+  by trusted locked preparation. Durable production integration remains pending.
+- Human reports distinguish genuine-policy and synthetic classifications and
+  continue requiring every mandatory constituent check.
+- The legacy TypeScript verifier is excluded from reliance decisions: it returns
+  `LEGACY_VERIFIER_UNSUPPORTED` without fetching unsigned trust files or logging
+  credential contents. Historical Stage 4B diagnostics remain historical evidence.
+
+Synthetic tests of a non-synthetic policy path are **not genuine authority or
+issuance evidence**. Local changes still require final review and integration.
+
+## Observed targeted validation
+
+- Go 1.26.11: signer/evidence-credential, portable-trust, holder-presentation and
+  MCP adapter package tests passed. A sandbox cache-access failure was resolved
+  by running the same tests with authorized cache access; it was not a test pass.
+- Stage 4D isolated Node 20 regression: 98 scenarios, 220 matching evaluations,
+  16 publication/distribution checks passed.
+- Stage 4E isolated Node 20 regression: 37 tests, six matching independent
+  evaluations passed. No new physical-device run was performed or claimed.
+- New isolated Node 20 policy-path exercise: 13 scenarios, 32 matching Go/JS
+  evaluations passed, including two presentations, replay, stale/revoked status,
+  retained rollback detection, adapter separation and human outcome consistency.
+  The first native run exposed an adapter-error classification mismatch; it was
+  corrected and the final isolated exercise passed.
+- First PR #158 CI failed on an existing malformed-status vector after typed
+  issuance status fields were added: Go categorized the malformed reference as
+  claim-binding failure while JavaScript retained the separate status failure.
+  Core binding now decodes only its own fields; status and holder confirmation
+  remain validated by their respective layers. The complete Stage 4D isolated
+  suite and the expanded policy exercise passed after remediation. The failure
+  was not waived, and remote revalidation remains mandatory.
+- Fresh read-only production checkpoint confirmed managed TLS, unchanged pool
+  controls, the retained source fence and unchanged protected-record digests.
+  The short startup-log window no longer contained pool metadata; the validator
+  reused the accepted IR-06 effective-limit observation only after confirming
+  the identical image and uninterrupted container start. No production setting
+  was changed to obtain this evidence.
+- Full Go regression checkpoint: 586 tests/subtests passed, zero skips, using a
+  disposable bounded local PostgreSQL 16 database; it was removed afterward.
+  Subsequent holder/status additions passed their affected package tests.
+- The Node client suite, including legacy verifier exclusion, passed 49 tests.
+- Race tests passed for signer, evidence credential, holder presentation,
+  portable trust and MCP adapter packages. Vet passed. The initial API build
+  command used a nonexistent `cmd/api` path; `cmd/server` is the actual entry
+  point and its corrected build passed. Remote integration/security checks remain pending.
+
+## Specification continuity
+
+No credential or status profile is upgraded. The optional signed `cnf.jwk` and
+presentation proof continue the bounded requirements in
+[RFC 9901 §§4.1.2 and 4.3](https://www.rfc-editor.org/rfc/rfc9901.html),
+the pinned [SD-JWT VC draft-18](https://www.ietf.org/archive/id/draft-ietf-oauth-sd-jwt-vc-18.html)
+and [OAuth Token Status List draft-21](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html).
+The latter two are work in progress, not published RFCs. Reuse the
+[Stage 4D traceability](../architecture/stage4d-portable-trust-status.md) and
+Stage 4C verifier-request profile. RSA-3072, paired holder/status issuance,
+explicit genuine-policy selection, the 900-second default freshness limit and
+the signing registration/claim lifetimes are Cvera policy decisions. This
+increment claims neither complete OpenID4VCI transport nor selective disclosure.
+
+Reproduce the new policy exercise from the repository root, with existing Go,
+Docker, `node:20` image and installed locked Node dependencies:
+
+```sh
+python3 interoperability/stage4f/run-policy-tests.py --output /private/tmp/cvera-stage4f-policy.json
+node --import ./node_modules/tsx/dist/loader.mjs --test tests/legacy-verifier-exclusion.test.ts
+```
+
+The generator exits before verifier execution. The verifier runs without network,
+as an unprivileged user with a read-only root and only public inputs/runtime
+mounted. No real authority, private keys, application tokens or database access
+are supplied to that verifier. See `docs/validation/stage4f/` for result records.
+
+## Consolidated genuine owner dependencies
+
+Candidate: the owner's proposed NorStar Systems LLC organizational role; personal
+claim details and account mapping remain private. The proposed title is subject
+to documentary confirmation. Do not infer employee,
+payroll or tax classification. The accepted prior pilot guidance supports an
+owner-qualified management role; neither entity formation nor a manager listing
+alone establishes ownership, founding status, authority to delegate or start date.
+
+1. Retain current official entity records, governance/representative-power
+   evidence, and evidence of the exact role/date in protected private storage.
+2. Sign a fresh, attributable NorStar delegation identifying Cvera, the scope,
+   effective bounds, withdrawal mechanism and overlapping capacities. Reconcile
+   the existing authority journal; do not replay historical activation scripts.
+3. The proposed separate reviewer must explicitly accept a fresh, one-case genuine review delegation and
+   use her own account. Resolve her canonical identity privately. Case-review
+   access, HR issuance access and organizational authority are distinct grants.
+4. Submit a fresh bound claim and actual evidence through the supported protected
+   request/evidence workflow. Resume upload remains optional. Do not reuse a
+   simulated request or approve a placeholder document.
+5. That reviewer personally reviews the actual immutable evidence and bound claim, then
+   records approval or rejection and her rationale through her own session.
+6. Obtain separate attributable holder consent for retention/export, two named
+   verifier contexts, and a dedicated revocation/supersession demonstration.
+   Each presentation still requires its actual context-specific authorization.
+
+Use the existing [private delegation templates](norstar-delegation-and-decision-templates.md)
+as a starting point; their historical separate engineering authorization gates
+are superseded by this Stage 4F authorization, **not** their legitimacy checks.
+No completed form, signature, personal document or account credential belongs in
+chat, Git, CI artifacts or public trust publication.
+
+## Pending engineering and exact next actions
+
+1. Complete affected independent regression evidence and review the additive
+   signer changes. Govern registration, public distribution and activation;
+   retain the old public key and historical verification semantics. Do not extend
+   the old registration's expiry or overwrite either private key.
+2. Extend the existing atomic evidence issuance transaction with durable
+   holder-binding proof and unique status allocation. Preserve existing guarded
+   claim/evidence/adjudication binding and both claim-entry paths.
+3. Add governed lifecycle transitions and production trust/status publication
+   using the existing portable representation and immutable publication model.
+4. Complete genuine holder retention and two independent Go/JavaScript verifier
+   interactions after authority, reviewer decision and consent are established.
+5. Finish lifecycle negatives, production acceptance, PR/security/deployment and
+   CL01–CL18 closure. No final criterion is satisfied merely by this ledger.
+
+Retain the existing RPO/RTO and total-host-loss limitations; infrastructure is not
+reopened. Preserve recovery and live-smoke branches. No Phase 2 work is authorized.

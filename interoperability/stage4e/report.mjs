@@ -38,8 +38,10 @@ const text = {
 };
 export function report(r) {
   const c = r.credential ?? r,
+    genuine = c.synthetic === false,
     ok =
-      r.overall === "ACCEPTED_SYNTHETIC_PRESENTATION" &&
+      ((c.synthetic === true && r.overall === "ACCEPTED_SYNTHETIC_PRESENTATION") ||
+       (genuine && r.overall === "ACCEPTED_PRESENTATION")) &&
       c.eligibleWithoutHolder === true &&
       c.cryptographicIntegrity === "VALID" &&
       c.claimBinding === "VALID" &&
@@ -70,15 +72,19 @@ export function report(r) {
     }));
   return {
     title: ok
-      ? "Synthetic presentation verified under the supplied policy"
+      ? genuine
+        ? "Credential presentation verified under the supplied policy"
+        : "Synthetic presentation verified under the supplied policy"
       : c.credentialStatus === "REVOKED"
         ? "Credential revoked — do not rely on it"
         : "Verification not completed",
     summary: ok
-      ? "All mandatory checks passed for this synthetic interaction. This is not genuine employer authority."
+      ? genuine
+        ? "All mandatory checks passed under the supplied trust anchors and policy. Rely only on the claim scope actually asserted."
+        : "All mandatory checks passed for this synthetic interaction. This is not genuine employer authority."
       : "A valid signature alone does not establish current acceptability. Review the checks and obtain updated inputs where indicated.",
     checks,
     machine: r,
-    synthetic: true,
+    synthetic: !genuine,
   };
 }

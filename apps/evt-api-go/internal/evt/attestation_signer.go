@@ -25,14 +25,14 @@ func NewAttestationSignerFromPEMPath(pemPath string) (*AttestationSigner, error)
 	if err != nil {
 		return nil, err
 	}
-	block, _ := pem.Decode(b)
-	if block == nil {
+	block, rest := pem.Decode(b)
+	if block == nil || !strings.HasPrefix(string(b), "-----BEGIN ") || len(block.Headers) != 0 || strings.TrimSpace(string(rest)) != "" {
 		return nil, errors.New("invalid_pem")
 	}
 
 	// PKCS1 or PKCS8 support
 	var pk any
-	if strings.Contains(block.Type, "PRIVATE KEY") {
+	if block.Type == "PRIVATE KEY" || block.Type == "RSA PRIVATE KEY" {
 		// Try PKCS8 first
 		if k, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 			pk = k
@@ -46,8 +46,8 @@ func NewAttestationSignerFromPEMPath(pemPath string) (*AttestationSigner, error)
 	}
 
 	rsaKey, ok := pk.(*rsa.PrivateKey)
-	if !ok {
-		return nil, errors.New("not_rsa_private_key")
+	if !ok || rsaKey.N.BitLen() < 3072 || rsaKey.E != 65537 || rsaKey.Validate() != nil {
+		return nil, errors.New("unsupported_rsa_private_key")
 	}
 
 	kid := kidFromPath(pemPath) // EXACT parity with make-jwks.mjs
