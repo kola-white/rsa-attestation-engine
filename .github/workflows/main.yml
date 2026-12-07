@@ -154,6 +154,7 @@ jobs:
           docker cp \
             "${container_id}:/evt-api-go" \
             /tmp/evt-api-go-ci
+          docker cp "${container_id}:/publish-portable" /tmp/cvera-publish-portable-ci
 
           python3 - <<'PYIDENTITY'
           import os
@@ -197,6 +198,47 @@ jobs:
           print("Targeted release fixes verified; remaining advisories require documented dispositions:", sorted(findings))
           PYSCAN
 
+      - name: Verify dormant portable publisher release security
+        working-directory: apps/evt-api-go
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go version -m /tmp/cvera-publish-portable-ci > ../../.ci-evidence/portable-publication-build.txt
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 \
+            -mode=binary -json /tmp/cvera-publish-portable-ci > ../../.ci-evidence/portable-publication-vuln.json
+          python3 - <<'PYSCAN'
+          import json
+          from pathlib import Path
+          root = Path("../../.ci-evidence")
+          build = (root / "portable-publication-build.txt").read_text()
+          if "go1.26.11" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
+              raise SystemExit("Unexpected publisher toolchain/target")
+          raw = (root / "portable-publication-vuln.json").read_text()
+          decoder = json.JSONDecoder()
+          findings = set()
+          binary_scan = binary_sbom = False
+          while raw.strip():
+              value, end = decoder.raw_decode(raw.lstrip())
+              raw = raw.lstrip()[end:]
+              if "config" in value:
+                  binary_scan = value["config"].get("scan_mode") == "binary"
+              if "SBOM" in value:
+                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.11"
+              if "finding" in value:
+                  findings.add(value["finding"]["osv"])
+          # Existing applicability dispositions, rechecked for this publisher:
+          # docs/architecture/stage4f-governed-publication.md. This is not a
+          # patched-dependency or zero-vulnerability claim. New IDs fail closed.
+          dispositioned = {
+              "GO-2025-4017", "GO-2025-4233", "GO-2026-4771", "GO-2026-4772",
+              "GO-2026-5004", "GO-2026-5676", "GO-2026-5764", "GO-2026-5932",
+              "GO-2026-6860", "GO-2026-6866",
+          }
+          if not binary_scan or not binary_sbom or findings - dispositioned:
+              raise SystemExit("Publisher requires security disposition: " + ", ".join(sorted(findings - dispositioned)))
+          print("Publisher advisory applicability rechecked:", sorted(findings))
+          PYSCAN
+
       - name: Preserve release verification evidence
         uses: actions/upload-artifact@v4
         with:
@@ -205,6 +247,8 @@ jobs:
             .ci-evidence/go-release-build.txt
             .ci-evidence/go-release-hashes.txt
             .ci-evidence/go-release-vuln.json
+            .ci-evidence/portable-publication-build.txt
+            .ci-evidence/portable-publication-vuln.json
           if-no-files-found: error
 
       - name: Create CI evidence manifest

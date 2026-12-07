@@ -1,0 +1,51 @@
+{
+  "scope": "Stage 4F intermediate release only; genuine lifecycle incomplete",
+  "pr": "https://github.com/kola-white/rsa-attestation-engine/pull/159",
+  "durable_record": "https://github.com/kola-white/rsa-attestation-engine/pull/159#issuecomment-7464687017",
+  "reviewed_sha": "98718b1f28e33dc5c3eb1382d46c01303467f624",
+  "integrated_sha": "940a01904c9be9917f2b0d33ba83e40b4025fff3",
+  "equivalent_tree": "c0eb6c369326d8365a77db5dd42ae4749fcdc9af",
+  "pre_merge_ci": {
+    "run": 47697187669,
+    "result": "SUCCESS"
+  },
+  "post_merge_workflows": [
+    {
+      "run": 47697844075,
+      "result": "SUCCESS",
+      "elapsed_seconds": 780
+    },
+    {
+      "run": 47697844108,
+      "result": "SUCCESS",
+      "elapsed_seconds": 26
+    }
+  ],
+  "vercel_production": {
+    "deployment": 8332147815,
+    "result": "SUCCESS",
+    "same_integrated_sha": true
+  },
+  "runtime_origin_CDN_health_auth_and_protected_records": "PASS",
+  "managed_TLS_and_existing_pool_controls": "PASS",
+  "migrations_applied": [
+    "000023",
+    "000024"
+  ],
+  "new_grants_holder_bindings_status_cohorts_allocations": 0,
+  "current_encrypted_checkpoint_tables": {
+    "evt": 34,
+    "evt_kratos": 26
+  },
+  "restore_repeated": false,
+  "genuine_issuance": false,
+  "genuine_authority_status_publication": false,
+  "gitguardian": "No separate reported result; no PASS or exception asserted",
+  "local_remote_main_divergence": "0/0 at increment closure",
+  "integrated_feature_branch_deleted_local_and_remote": true,
+  "remote_refs_pruned": true,
+  "protected_refs_preserved": true,
+  "git_integrity": "PASS; existing dangling objects preserved",
+  "active_local_next_work": "feat/stage4f-governed-lifecycle-publication",
+  "stage4f_complete": false
+}

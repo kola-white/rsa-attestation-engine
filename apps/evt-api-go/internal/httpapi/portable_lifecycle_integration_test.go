@@ -22,11 +22,15 @@ import (
 	hp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/holderpresentation"
 )
 
-func portableSetup(t *testing.T, x issuedFixture) {
+func portableSetup(t *testing.T, x issuedFixture, uris ...string) {
 	t.Helper()
 	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000022_requestor_review_outcomes.sql"))
 	evidenceExec(t, x.f.pool, employerSQL(t, "../../migrations/000023_portable_holder_status.sql"))
-	evidenceExec(t, x.f.pool, `INSERT INTO portable_status_cohort(list_uri,established_by,basis_ref) VALUES('https://status.example.invalid/list','local-only-operator','synthetic-fixture')`)
+	uri := "https://status.example.invalid/list"
+	if len(uris) > 0 {
+		uri = uris[0]
+	}
+	evidenceExec(t, x.f.pool, `INSERT INTO portable_status_cohort(list_uri,established_by,basis_ref) VALUES($1,'local-only-operator','synthetic-fixture')`, uri)
 	x.engine.RequirePortable = true
 }
 

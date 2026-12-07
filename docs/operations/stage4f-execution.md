@@ -6,6 +6,89 @@ authorization is the owner's consolidated Stage 4F authorization, December 6,
 
 ## Current checkpoint — December 6, 2026
 
+Subsequent local governed-publication work is described in
+[the implementation architecture](../architecture/stage4f-governed-publication.md)
+and [its regression record](../validation/stage4f/publication-outbox-regression.json).
+It adds an immutable signed outbox, a one-connection publisher lease, conditional
+Spaces distribution, raw JWT aliases and atomic bulk pointers. A private provider
+probe passed and was cleaned up. Full local Go regression: 634 tests/subtests,
+zero skipped; targeted database tests: 27; isolated Node 20: 20 vectors plus four
+retained scenarios, 54 matching evaluations and four CLI checks. These are
+engineering/synthetic results, not genuine lifecycle evidence. Migrations
+000025–000026 and publication activation remain pending at this checkpoint.
+No production authority/status projection or genuine credential was created.
+
+The portable holder/access increment is integrated in
+[PR #159](https://github.com/kola-white/rsa-attestation-engine/pull/159).
+Reviewed feature: `98718b1f28e33dc5c3eb1382d46c01303467f624`.
+Squash/main and verified production: `940a01904c9be9917f2b0d33ba83e40b4025fff3`.
+Both trees are `c0eb6c369326d8365a77db5dd42ae4749fcdc9af`.
+[Durable intermediate release record](https://github.com/kola-white/rsa-attestation-engine/pull/159#issuecomment-7464687017).
+
+- [Pre-merge CI](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47697187669): success.
+- [Post-merge CI/API](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47697844075): success, 20:28:26–20:41:26 UTC (13 minutes).
+- [Spaces publication](https://github.com/kola-white/rsa-attestation-engine/actions/runs/47697844108): success, 20:28:26–20:28:52 UTC (26 seconds).
+- Vercel Production deployment `8332147815`: success, same SHA. API runtime,
+  frontend origin/CDN provenance, auth readiness, protected-access denial,
+  effective pool caps, verified managed TLS and protected-record fingerprints
+  passed. No separate GitGuardian result was reported or classified PASS.
+- Migrations 000023–000024 committed atomically before application rollout.
+  Intended ownership/ACLs passed; zero grants, holder bindings, status cohorts
+  and allocations were activated. No genuine credential or projection issued.
+- The current off-host encrypted managed checkpoint was authenticated and
+  includes all 34 Cvera and 26 Kratos tables after the five additive tables.
+  No restoration or new RPO/RTO demonstration is claimed. The corrected
+  preflight used the actual IR-06 managed checkpoint (about 90 seconds old),
+  explicitly excluding the historical IR-04 source manifest initially inspected.
+  Accepted Mac, key-custody and total-host-loss limitations remain unchanged.
+- Local main and origin/main were synchronized to the squash SHA. Protected
+  recovery and live-smoke heads are unchanged; Git integrity passed. Final
+  programme branch cleanup/CL01–CL18 closure remains pending.
+  The PR #159 feature branch itself was safely deleted locally/remotely after
+  merge-metadata and exact-tree verification; its tracking reference was pruned.
+
+Current local branch: `feat/stage4f-governed-lifecycle-publication`, based on
+`940a019`. Its next changes are **local only**, not deployed:
+
+- Typed trust/status signing and a public projection reuse the existing
+  authority journal, key bindings, one-bit status profile and private-key
+  custody. Only one explicitly selected authorization is projected. Private
+  adjudication identities, evidence references and journal identifiers are
+  excluded. Existing status parsing is shared with publication inspection.
+- Synthetic independent validation passed 20 vectors/four retained scenarios,
+  54 matching Go/JavaScript evaluations and four CLI checks; five new vectors
+  originate in the actual Go projector/signer. Stage 4D regression passed
+  98 scenarios, 220 evaluations and 16 distribution checks. These are not
+  genuine delegation or production-publication evidence.
+- Migration 000025 requires a fresh request-scoped mandate at both portable
+  preparation and commit, independently of preserved legacy organization
+  assignments. It is **not applied**. The affected database suite passed 24
+  tests/subtests, zero skips, including legacy-only denial and exact SQLSTATE
+  42501 denial of private helper calls. Production's empty status cohort keeps
+  genuine issuance unavailable while the stricter genuine path is completed.
+- Durable publication/outbox/distribution integration, renewal/supersession,
+  the remaining genuine user interactions and actual lifecycle evidence remain
+  outstanding. No genuine scope may be activated merely because these
+  synthetic policy-path tests pass.
+
+Projection policy preserves the existing one-bit status representation and
+16,384-byte minimum cohort. Padding alone proves neither credential existence
+nor trust; a genuine signature, bound reference, authority, fresh evidence and
+holder/presentation checks remain mandatory. Publication tokens expire after at
+most 1,800 seconds, bounded by the root registration, while default freshness
+and status TTL remain 900 seconds. Authority intervals are rounded inward to
+the existing integer-second representation; ambiguous boundary seconds fail
+closed. Historical active intervals remain separate from later inactive ones.
+The explicit issuance-time reliance mode is not silently replaced by current
+authority policy. No reinstatement operation is added.
+
+Latest owner-reported headroom is **83% five-hour / 53% weekly**, not a live
+measurement. No sensitive operation remains active. Owner/reviewer/consent
+dependencies below remain outstanding; do not infer completed forms or a
+reviewer's decision from proposed participants or draft text.
+
+## Signer continuity and integrated issuance history
+
 The signer-continuity increment is integrated in [PR #158](https://github.com/kola-white/rsa-attestation-engine/pull/158).
 Reviewed head: `80a00b70e6ad4f729452bdf1afd9ca18b9590772`.
 Squash/main and production: `08451eea94b4cea06681ed424e74e31a64a0f04d`.
@@ -36,8 +119,7 @@ or genuine authority/status projection was performed.
 - No separate GitGuardian result was reported; none is represented as PASS and
   no exception or security-control reconfiguration was introduced.
 
-Current local development branch: `feat/stage4f-genuine-portable-issuance`.
-Its next increment is **local only**, not deployed:
+The following portable issuance work is now integrated through PR #159:
 
 The validated portable issuance checkpoint was committed as `cd4afc7`; baseline
 reconciliation commit `d1aea27` preserves that exact tree while incorporating
@@ -45,7 +127,7 @@ the squash-merged signer baseline. Local main now includes `08451ee`.
 
 - Migration 000023: subject-owned durable proof challenges, immutable confirmed
   holder keys, non-cycling status allocation and revocation projection. No cohort,
-  authority or credential is seeded by the migration. **Not applied to production.**
+  authority or credential is seeded by the migration. Applied without activation.
 - The production issuance handler requires portable preparation; paired signed
   holder/status fields reuse the existing locked issuance engine. Historical
   unbound artifacts keep their existing verification path.
@@ -62,7 +144,7 @@ the squash-merged signer baseline. Local main now includes `08451ee`.
   new reviewer to receive organization-wide access. Scope changes, expiry,
   revocation and inactive/non-reviewer principals deny access. Existing authority,
   independent review, signer and holder gates still apply. No principal or grant
-  is seeded. **Not applied to production.**
+  is seeded. Applied without activation.
 - Its owner-only manual dispatch operation records the existing pending-review
   transition and audit event. Runtime cannot execute it. Dispatch neither
   approves evidence nor establishes authority or issues a credential.
@@ -110,11 +192,9 @@ the separate reviewer's acceptance and actual decision, and exact holder consent
 Case-review access does not confer issuance permission. The separate non-claimant
 issuer mandate is included in the private delegation draft; no grant is inferred.
 
-Latest owner-reported headroom: 34% five-hour, 64% weekly; no live consumption
-counter is available. No sensitive operation remains in progress. Next actions:
-preserve this local checkpoint, synchronize its baseline with the integrated main,
-finish governed publication and renewal/supersession integration, then perform
-genuine acceptance only when the authority/reviewer/consent dependencies are met.
+The headroom at that earlier checkpoint was 34% five-hour / 64% weekly;
+the current observation is recorded above. Genuine acceptance remains gated
+on the authority/reviewer/consent dependencies.
 
 ## Initial baseline and preparation history
 

@@ -1,0 +1,72 @@
+{
+  "utc": "2026-12-07T02:57:51.141564+00:00",
+  "scope": "local-governed-publication-checkpoint",
+  "productionBase": "940a01904c9be9917f2b0d33ba83e40b4025fff3",
+  "go": "1.26.11",
+  "goRegression": {
+    "passedTestsAndSubtests": 634,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "targetedDatabase": {
+    "passedTestsAndSubtests": 27,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "racePackages": [
+    "portablepublication",
+    "portabletrust",
+    "storage"
+  ],
+  "vet": "PASS for changed packages and commands",
+  "node20Evidence": "publication-outbox-policy-regression.json",
+  "spacesProbe": {
+    "privateDiagnosticOnly": true,
+    "createOnlyDeniedOverwrite": true,
+    "staleETagDenied": true,
+    "matchingETagUpdated": true,
+    "cleanupAbsenceConfirmed": true,
+    "newAuthorityOrCredentialPublished": false
+  },
+  "remediationHistory": [
+    "Initial synthetic HTTP SDK probe fixture used a non-seekable body; corrected to a seekable reader; full regression passed.",
+    "Initial probe transfer used a Mac temporary path on Linux; corrected before probe execution; no trust artifact affected."
+  ],
+  "genuineLifecycleAcceptance": false,
+  "productionMigrations25And26": "NOT APPLIED",
+  "productionPublication": "NOT ACTIVATED",
+  "databasePublicationRaceTests": {
+    "passed": 3,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "finalPublisherRoleAndPrivateTLSGuard": "compiled; targeted vet passed",
+  "mermaid": {
+    "version": "11.12.0",
+    "rendered": true,
+    "layout": "visually reviewed vertical flow"
+  },
+  "publisherSecurity": {
+    "scanner": "govulncheck 1.9.0",
+    "target": "Go 1.26.11 Linux amd64 publisher binary",
+    "baselineAdvisoryIDsUnchanged": true,
+    "advisoryIDs": [
+      "GO-2025-4017",
+      "GO-2025-4233",
+      "GO-2026-4771",
+      "GO-2026-4772",
+      "GO-2026-5004",
+      "GO-2026-5676",
+      "GO-2026-5764",
+      "GO-2026-5932",
+      "GO-2026-6860",
+      "GO-2026-6866"
+    ],
+    "symbolFindings": {
+      "GO-2026-5004": 2,
+      "GO-2026-5764": 116
+    },
+    "disposition": "Required exploit conditions absent in inspected publisher; existing dependencies not declared fixed. See architecture document.",
+    "ciGate": "YAML and shell syntax validated; gate executed against actual binary scan; new advisory IDs fail closed."
+  }
+}

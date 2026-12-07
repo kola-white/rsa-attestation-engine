@@ -26,8 +26,15 @@ with tempfile.TemporaryDirectory(prefix='cvera-stage4f-policy-') as directory:
  subprocess.run(['go','build','-trimpath','-o',str(stage/'go-verifier'),'./cmd/trust-verify'],cwd=ROOT/'apps/evt-api-go',env=env,check=True)
  # Issuer and holder test keys exist only in this child, which exits before the
  # independently executing verifier container is started.
- fixtures=capture(['node',str(ROOT/'interoperability/stage4f/generate-policy-fixtures.mjs'),'--live-clock'])
- public_only(json.loads(fixtures));(stage/'fixtures.json').write_text(fixtures)
+ fixtures=json.loads(capture(['node',str(ROOT/'interoperability/stage4f/generate-policy-fixtures.mjs'),'--live-clock']))
+ # The production projection/signer code generates a second synthetic public
+ # corpus in an exiting Go child. No private key or private journal is mounted.
+ projection=stage/'projection.json'
+ subprocess.run(['go','test','./internal/portablepublication','-run','^TestPublicationProjectionAndIndependentConsumption$','-count=1'],cwd=ROOT/'apps/evt-api-go',env={**os.environ,'GOTOOLCHAIN':'go1.26.11','CVERA_PUBLICATION_TEST_OUTPUT':str(projection)},check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+ produced=json.loads(projection.read_text());assert produced['syntheticTestMaterial'] and not produced['genuineAuthorityDemonstrated']
+ assert len({case['inputs'][0]['credential'] for case in produced['cases']})==1
+ fixtures['cases']+=produced['cases'];fixtures['publicationProjectionScenarios']=len(produced['cases'])
+ public_only(fixtures);(stage/'fixtures.json').write_text(json.dumps(fixtures));projection.unlink()
  for relative in ['stage4b/verify.mjs','stage4c/verify.mjs','stage4d/verify.mjs','stage4e/report.mjs','stage4e/client.mjs','stage4e/session.mjs','stage4e/vault.mjs','stage4f/test-policy-fixtures.mjs','stage4f/holder-cli.mjs']:
   dest=stage/relative;dest.parent.mkdir(exist_ok=True);shutil.copy2(ROOT/'interoperability'/relative,dest)
  (stage/'node_modules').mkdir();shutil.copytree(ROOT/'node_modules/jose',stage/'node_modules/jose')

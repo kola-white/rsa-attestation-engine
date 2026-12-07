@@ -1,0 +1,92 @@
+// publish-portable is an operator-only, single-shot publisher. No listener is
+// started and ordinary API deployment does not invoke or activate this command.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"os/signal"
+	"path"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/config"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/db"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evt"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/storage"
+)
+
+func run(ctx context.Context) (int64, error) {
+	invalid := errors.New("publication_unavailable")
+	// Secret values arrive only through the restricted service environment, never
+	// flags or output. The publisher uses a separate least-privilege DB principal.
+	dsn := os.Getenv("PORTABLE_PUBLICATION_DB_URL")
+	u, err := url.Parse(dsn)
+	if err != nil || !strings.HasPrefix(u.Hostname(), "private-") || u.Query().Get("sslmode") != "verify-full" || u.Query().Get("sslrootcert") == "" {
+		return 0, invalid
+	}
+	pc, err := pgxpool.ParseConfig(dsn)
+	if err != nil || pc.ConnConfig.TLSConfig == nil || pc.ConnConfig.TLSConfig.InsecureSkipVerify || pc.ConnConfig.TLSConfig.RootCAs == nil || pc.ConnConfig.TLSConfig.ServerName != u.Hostname() {
+		return 0, invalid
+	}
+	pc.MaxConns, pc.MinConns = 1, 0
+	pc.MaxConnLifetime = 10 * time.Minute
+	pc.ConnConfig.ConnectTimeout = 10 * time.Second
+	pc.ConnConfig.RuntimeParams["application_name"] = "cvera-portable-publisher"
+	pc.ConnConfig.RuntimeParams["statement_timeout"] = "45000"
+	pc.ConnConfig.RuntimeParams["lock_timeout"] = "5000"
+	prefix, base := os.Getenv("PORTABLE_PUBLICATION_PREFIX"), os.Getenv("PORTABLE_PUBLICATION_BASE_URL")
+	bu, e1 := url.Parse(base)
+	endpoint, e2 := url.Parse(os.Getenv("DO_ENDPOINT"))
+	if !strings.HasPrefix(prefix, "portable/") || path.Clean(prefix) != prefix || strings.Contains(prefix, "\\") || e1 != nil || bu.Scheme != "https" || bu.Hostname() == "" || bu.User != nil || bu.RawQuery != "" || bu.Fragment != "" || strings.HasSuffix(base, "/") || e2 != nil || endpoint.Scheme != "https" || endpoint.Hostname() != os.Getenv("DO_REGION")+".digitaloceanspaces.com" || endpoint.Port() != "" || (endpoint.Path != "" && endpoint.Path != "/") || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		return 0, invalid
+	}
+	file := os.Getenv("PORTABLE_PUBLICATION_SIGNER_PATH")
+	st, err := os.Lstat(file)
+	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0027 != 0 {
+		return 0, invalid
+	}
+	signer, err := evt.NewAttestationSignerFromPEMPath(file)
+	if err != nil {
+		return 0, invalid
+	}
+	sc := config.SpacesConfig{AccessKey: os.Getenv("DO_SPACES_KEY"), SecretKey: os.Getenv("DO_SPACES_SECRET"), Region: os.Getenv("DO_REGION"), Endpoint: endpoint.String(), Bucket: os.Getenv("DO_SPACE")}
+	if sc.AccessKey == "" || sc.SecretKey == "" || sc.Region == "" || sc.Bucket == "" {
+		return 0, invalid
+	}
+	store, err := storage.NewS3Store(ctx, sc)
+	if err != nil {
+		return 0, invalid
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, pc)
+	if err != nil {
+		return 0, invalid
+	}
+	defer pool.Close()
+	var eligibleRole bool
+	if err = pool.QueryRow(ctx, `SELECT r.rolname='cvera_portable_publisher' AND r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolbypassrls AND NOT r.rolinherit AND r.rolconnlimit=1 AND NOT EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid) FROM pg_roles r WHERE r.rolname=current_user`).Scan(&eligibleRole); err != nil || !eligibleRole {
+		return 0, invalid
+	}
+	version, err := (&db.DB{Pool: pool}).PublishPortable(ctx, signer, storage.PublicationObjects{Store: store, Prefix: prefix}, prefix, base)
+	if err != nil {
+		return 0, invalid
+	}
+	return version, nil
+}
+func main() {
+	parent, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
+	defer cancel()
+	version, err := run(ctx)
+	if err != nil {
+		_ = json.NewEncoder(os.Stderr).Encode(map[string]string{"outcome": "PUBLICATION_UNCONFIRMED"})
+		os.Exit(1)
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"outcome": "PUBLICATION_CONFIRMED", "version": version})
+}
