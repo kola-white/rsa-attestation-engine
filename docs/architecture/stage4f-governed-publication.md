@@ -94,6 +94,31 @@ provider configuration. It touches one random private diagnostic object outside
 trust namespaces and records cleanup. No additional service or dependency is
 introduced.
 
+## Publisher dependency applicability
+
+The Go 1.26.11 Linux publisher binary was scanned with govulncheck 1.9.0.
+Its ten advisory IDs match the previously documented
+[MCP-01/API baseline](../validation/mcp01/integration-review.md); this is not a
+zero-vulnerability or patched-dependency claim. No dependency was changed.
+Two applicability conditions were rechecked for the new executable:
+
+- GO-2026-5004 conservatively reports `Sanitize`/`SanitizeSQL`. Publisher queries
+  are fixed, parameterized statements, contain no dollar-quoted SQL literals and
+  do not request simple protocol or accept arbitrary SQL. The advisory's combined
+  required conditions are absent. Trusted migration PL/pgSQL is executed by the
+  owner separately, never through the publisher.
+- GO-2026-5764 conservatively reports 116 generated AWS symbols. The publisher
+  performs ordinary `GetObject`/`PutObject`, with no EventStream operation or
+  caller-selected S3 operation. The private probe additionally deletes its own
+  diagnostic object. This does not enable an EventStream decoding response path.
+
+The remaining eight IDs have no symbol-level finding in this binary. Server-side
+PostgreSQL wire decoders are not used by this PostgreSQL client. A separate CI
+publisher binary scan preserves these precise dispositions and fails on new IDs;
+the existing API scan and targeted blocked advisories remain unchanged. Reassess
+if SQL, protocol modes, storage operations or transport change. Full scan streams
+are retained privately/with CI evidence; no historical scanner exception is used.
+
 ## Remaining activation and lifecycle gates
 
 Local engineering/tests do not establish genuine authority or lifecycle success.

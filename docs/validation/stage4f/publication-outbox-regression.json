@@ -45,5 +45,28 @@
     "version": "11.12.0",
     "rendered": true,
     "layout": "visually reviewed vertical flow"
+  },
+  "publisherSecurity": {
+    "scanner": "govulncheck 1.9.0",
+    "target": "Go 1.26.11 Linux amd64 publisher binary",
+    "baselineAdvisoryIDsUnchanged": true,
+    "advisoryIDs": [
+      "GO-2025-4017",
+      "GO-2025-4233",
+      "GO-2026-4771",
+      "GO-2026-4772",
+      "GO-2026-5004",
+      "GO-2026-5676",
+      "GO-2026-5764",
+      "GO-2026-5932",
+      "GO-2026-6860",
+      "GO-2026-6866"
+    ],
+    "symbolFindings": {
+      "GO-2026-5004": 2,
+      "GO-2026-5764": 116
+    },
+    "disposition": "Required exploit conditions absent in inspected publisher; existing dependencies not declared fixed. See architecture document.",
+    "ciGate": "YAML and shell syntax validated; gate executed against actual binary scan; new advisory IDs fail closed."
   }
 }
