@@ -449,7 +449,7 @@ zero diagnostics. The focused issuance transport tests separately passed all
 The added fifth CLI check proves denial before holder-key access when a native
 receipt records decline. Synthetic material remains explicitly classified;
 neither these counts nor native compilation demonstrate genuine human consent,
-Tara's acceptance/adjudication or new physical-device acceptance. The actual
+reviewer acceptance/adjudication or new physical-device acceptance. The actual
 native dialog still requires the holder's genuine context-specific exercise.
 
 Reproduce the bounded checks:
