@@ -5,14 +5,40 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/credential"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/credential/sdjwtvc"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 )
+
+type lifecycleSigner struct {
+	key *rsa.PrivateKey
+	kid string
+}
+
+func (s lifecycleSigner) KeyID() string             { return s.kid }
+func (s lifecycleSigner) PublicKey() *rsa.PublicKey { return &s.key.PublicKey }
+func (s lifecycleSigner) SignEvidenceClaims(_ context.Context, c ec.Claims) (string, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, c)
+	token.Header["kid"] = s.kid
+	token.Header["typ"] = "dc+sd-jwt"
+	raw, err := token.SignedString(s.key)
+	return raw + "~", err
+}
+
+type lifecycleRegistry map[string]*rsa.PublicKey
+
+func (r lifecycleRegistry) ResolveIssuerKey(_ context.Context, issuer, kid, alg string) (any, string, error) {
+	if issuer != ec.Issuer || alg != "RS256" || r[kid] == nil {
+		return nil, "", errors.New("unregistered synthetic fixture key")
+	}
+	return r[kid], "explicit synthetic registration", nil
+}
 
 func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 	ctx := context.Background()
@@ -70,6 +96,32 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 	if err != nil || successor.Lifecycle == nil || successor.Lifecycle.ParentID != child.ID || successor.Lifecycle.RootID != original.ID || successor.Lifecycle.AttestationAsOf != original.IssuedAt.Unix() {
 		t.Fatal("supersession lost original attestation", err)
 	}
+	t.Run("rotated-current-key-retains-original-expired-artifact-integrity", func(t *testing.T) {
+		rotatedKey, err := rsa.GenerateKey(rand.Reader, 3072)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rotated := lifecycleSigner{key: rotatedKey, kid: "rotated-synthetic-fixture"}
+		p2 := prepared
+		p2.Now = now.Add(121 * time.Minute)
+		p2.ExpiresAt = p2.Now.Add(30 * time.Minute)
+		p2.Authority.RecordedThrough = p2.Now
+		p2.Key = ec.KeyBinding{Issuer: ec.Issuer, KID: rotated.KeyID(), Fingerprint: ec.Fingerprint(rotated.PublicKey()), PublicKey: rotated.PublicKey(), ValidFrom: p2.Now.Add(-time.Minute), ValidUntil: p2.Now.Add(time.Hour)}
+		rotatedClaims, rotatedToken, err := ec.RenewLocked(ctx, p2, f, "RENEW", rotated)
+		if err != nil || rotatedClaims.CredentialFingerprint == original.CredentialFingerprint || rotatedClaims.Lifecycle.AttestationAsOf != original.IssuedAt.Unix() {
+			t.Fatal("rotation failed", err)
+		}
+		keys := lifecycleRegistry{s.KeyID(): s.PublicKey(), rotated.KeyID(): rotated.PublicKey()}
+		profile := sdjwtvc.New(keys, sdjwtvc.WithExpectedVCT(ec.VCT))
+		old, err := profile.VerifyAndNormalize(ctx, []byte(artifact), credential.VerificationOptions{Now: p2.Now})
+		if err != nil || old.Cryptographic.Signature != credential.EvidenceValid || old.Validity.Result != credential.EvidenceInvalid {
+			t.Fatal("expired historical signature conflated with current validity", err)
+		}
+		current, err := profile.VerifyAndNormalize(ctx, []byte(rotatedToken), credential.VerificationOptions{Now: p2.Now})
+		if err != nil || current.Cryptographic.Signature != credential.EvidenceValid || current.Validity.Result != credential.EvidenceValid {
+			t.Fatal("new-key profile verification failed", err)
+		}
+	})
 	for _, name := range []string{"revoked", "unknown-status", "disqualified", "invalid-parent-key", "revoked-parent-key", "changed-claim", "changed-snapshot", "changed-manifest", "changed-subject", "changed-holder", "missing-holder", "reused-index", "changed-list", "missing-status", "unavailable-authority", "revoked-authority", "invalid-current-key", "backdated-renewal", "reinstatement"} {
 		t.Run(name, func(t *testing.T) {
 			bad, parent, action := prepared, f, "RENEW"

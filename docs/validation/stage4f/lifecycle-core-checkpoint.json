@@ -4,10 +4,11 @@
   "genuineAuthorityDemonstrated": false,
   "toolchain": "go1.26.11",
   "racePackages": ["internal/evidencecredential", "internal/credential/sdjwtvc"],
-  "testsAndSubtestsPassed": 57,
+  "testsAndSubtestsPassed": 58,
   "failed": 0,
   "skipped": 0,
   "vet": "PASS: internal/evidencecredential",
+  "keyRotation": "PASS: distinct registered synthetic keys; original expired artifact retains valid signature and invalid current temporal validity, while renewed artifact verifies under its new eligible key",
   "preserved": [
     "original signed artifact and immutable evidence/claim binding",
     "original attestation-as-of time across renewal and supersession",
