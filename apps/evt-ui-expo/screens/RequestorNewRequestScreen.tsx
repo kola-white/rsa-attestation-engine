@@ -28,11 +28,11 @@ export const RequestorNewRequestScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const { accessToken, user } = useAuth();
 
-  const [employerId, setEmployerId] = useState("emp_demo_001");
-  const [employerName, setEmployerName] = useState("ACME Electric (AEI)");
-  const [jobTitle, setJobTitle] = useState("Senior Project Manager");
-  const [startMmYyyy, setStartMmYyyy] = useState("08/2023");
-  const [endMmYyyy, setEndMmYyyy] = useState("05/2025");
+  const [employerId, setEmployerId] = useState("");
+  const [employerName, setEmployerName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [startMmYyyy, setStartMmYyyy] = useState("");
+  const [endMmYyyy, setEndMmYyyy] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
 

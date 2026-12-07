@@ -384,15 +384,15 @@ new mobile transport are not added by this increment.
 
 ## Pending engineering and exact next actions
 
-1. Complete affected independent regression evidence and review the additive
-   signer changes. Govern registration, public distribution and activation;
-   retain the old public key and historical verification semantics. Do not extend
-   the old registration's expiry or overwrite either private key.
-2. Extend the existing atomic evidence issuance transaction with durable
-   holder-binding proof and unique status allocation. Preserve existing guarded
-   claim/evidence/adjudication binding and both claim-entry paths.
-3. Add governed lifecycle transitions and production trust/status publication
-   using the existing portable representation and immutable publication model.
+1. The governed signer rotation, portable holder-binding/status allocation and
+   durable publication engineering are integrated through PRs 158–160. Retain
+   their accepted evidence. No genuine trust scope or issued credential has been
+   activated by those increments; genuine activation remains gated on legitimacy.
+2. Complete the holder interaction and governed renewal/supersession path without
+   replacing original receipts, artifacts or the original evidence adjudication.
+3. Establish actual fresh authority, reviewer acceptance and subsequent genuine
+   adjudication through the protected workflow. Written reviewer acceptance is
+   distinct from approval of any evidence or permission to assume that approval.
 4. Complete genuine holder retention and two independent Go/JavaScript verifier
    interactions after authority, reviewer decision and consent are established.
 5. Finish lifecycle negatives, production acceptance, PR/security/deployment and
@@ -400,3 +400,80 @@ new mobile transport are not added by this increment.
 
 Retain the existing RPO/RTO and total-host-loss limitations; infrastructure is not
 reopened. Preserve recovery and live-smoke branches. No Phase 2 work is authorized.
+
+## Reviewer issuance and local holder authorization checkpoint
+
+The evidence-review screen now uses the existing evidence-eligibility and
+issue-evidence endpoints. The reviewer must explicitly confirm issuance under
+the current case-specific mandate. Readiness alone neither signs a credential
+nor establishes verification. The backend still rechecks authority, adjudication,
+holder binding, signer eligibility and policy atomically. The UI discards the raw
+credential from the operation response and shows a receipt; only the holder's
+existing authorized retrieval/export path delivers it. Ambiguous issuance
+responses disable retries pending operator reconciliation. Session changes reset
+the view. Synthetic, claimant-self and ineligible contexts cannot initiate the
+operation. New claims start with empty fields, and ATTESTED displays as
+“Attestation recorded”, rather than implying current verification.
+
+For a Mac holder, the optional native consent helper displays the complete
+protected preview as plain text, including the actual verifier and disclosure.
+Decline is the default. Authorization requires a personal acknowledgement and
+button click. The helper checks expiry and unchanged preview bytes again after
+the dialog. It emits no claims and creates a new restricted receipt only after
+authorization. The receipt binds the exact bytes, ticket and authorization time;
+it expires after 120 seconds or earlier request expiry. It is a trusted local
+human-interaction record, not a digital signature, attestation, verifier grant or
+independent proof of holder possession. An agent must not click on the holder's
+behalf. Local file protection is not hardware-backed identity attestation.
+
+```sh
+swiftc interoperability/stage4f/holder-consent.swift -o /private/path/holder-consent
+# After the existing holder-cli preview command; the holder operates this dialog:
+/private/path/holder-consent authorize /private/path/preview.json /private/path/consent.json
+node interoperability/stage4f/holder-cli.mjs present-authorized /private/path/holder-config.json /private/path/preview.json /private/path/consent.json /private/path/holder.vault /private/path/presentation.sd-jwt
+```
+
+Use the existing protected stdin mechanism for the vault passphrase. Paths above
+are examples. Preview files must be mode 0600 in holder-owned 0700 directories;
+existing receipts are never overwritten. The presentation engine rechecks the
+authenticated request and actual disclosure and consumes retained authorization
+state before success. This increment does not add a network endpoint or access
+to any issuer key, Cvera account or database in the independent holder/verifier.
+
+Observed local checks: 53 client tests, 4 requestor outcome UI tests, 10 credential
+and device-handler tests, 10 headless Chrome component interactions, 3 consent
+receipt tests, 7 non-interactive native parser cases, and Expo TypeScript with
+zero diagnostics. The focused issuance transport tests separately passed all
+4 cases under isolated Node 20. The affected policy harness passes 20 vectors,
+4 retained scenarios, 54 matching Go/JavaScript evaluations and 5 CLI checks.
+The added fifth CLI check proves denial before holder-key access when a native
+receipt records decline. Synthetic material remains explicitly classified;
+neither these counts nor native compilation demonstrate genuine human consent,
+reviewer acceptance/adjudication or new physical-device acceptance. The actual
+native dialog still requires the holder's genuine context-specific exercise.
+
+Reproduce the bounded checks:
+
+```sh
+npm run test:evidence-client
+npm run test:requestor-review-ui
+npm run test:credential-ui
+npm run test:holder-consent
+npm run typecheck:expo
+python3 interoperability/stage4f/test-native-consent.py /private/path/holder-consent
+python3 interoperability/stage4f/run-policy-tests.py --output /private/path/policy-results.json
+# Use existing installed local browser tooling; no package installation required:
+CVERA_PUPPETEER_MODULE=/absolute/path/to/puppeteer.js CVERA_CHROME_PATH=/absolute/path/to/Chrome node tests/credential-issuance-ui.browser.cjs
+```
+
+The component harness runs actual React state and API-client branches with only
+native host primitives substituted and synthetic transport fixtures; application
+network requests are blocked. It covers confirmation/cancellation, concurrent
+clicks, unavailable signer, missing authority, malformed readiness, ambiguous
+commit response and authorization denial. It does not render the complete Expo
+application or substitute for genuine reviewer interaction. A first attempted
+Linux run using host-installed Darwin esbuild failed before test execution; the
+four isolated transport tests were subsequently transpiled to plain JavaScript
+and passed in Node 20 without host native dependencies. Native compilation first
+hit the local sandbox compiler-cache restriction and succeeded with that cache
+access approved. Neither preparation failure is counted as a passing test.

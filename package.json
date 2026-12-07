@@ -15,12 +15,13 @@
     "sign-file": "node dist/pkg/issuer/sign-file.js",
     "verify": "node dist/pkg/verification/run-verify.js",
     "test:ci": "npm run validate:evt:schema && npm run validate:evt:vectors:valid && npm run validate:evt:vectors:invalid && npm run test:evidence-client",
-    "test:evidence-client": "tsx --test tests/evidence-upload-lifecycle.test.ts tests/evidence-review-client.test.ts tests/request-employment-claim.test.ts tests/employer-review.test.ts tests/requestor-review-outcomes.test.ts tests/legacy-verifier-exclusion.test.ts",
+    "test:evidence-client": "tsx --test tests/evidence-upload-lifecycle.test.ts tests/evidence-review-client.test.ts tests/bound-credential-issuance-client.test.ts tests/request-employment-claim.test.ts tests/employer-review.test.ts tests/requestor-review-outcomes.test.ts tests/legacy-verifier-exclusion.test.ts",
     "test:portable": "python3 interoperability/stage4b/run.py",
     "test:presentation": "python3 interoperability/stage4c/run.py",
     "test:trust": "python3 interoperability/stage4d/run.py",
     "test:reuse": "python3 interoperability/stage4e/run.py",
-    "test:credential-ui": "tsx --test tests/credential-portability.test.ts tests/stage4e-device.test.ts"
+    "test:credential-ui": "tsx --test tests/credential-portability.test.ts tests/stage4e-device.test.ts",
+    "test:holder-consent": "node --test tests/holder-consent.test.mjs"
   },
   "keywords": [],
   "author": "Nicholas Whitehouse",

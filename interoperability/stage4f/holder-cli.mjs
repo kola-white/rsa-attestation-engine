@@ -7,6 +7,7 @@ import { safeRead, privateWrite, unlock } from "../stage4e/vault.mjs";
 import { previewRetained, releaseRetained, verifyRetained } from "../stage4e/session.mjs";
 import { bindGenuineEvaluator } from "../stage4d/verify.mjs";
 import { report } from "../stage4e/report.mjs";
+import { authorizedPreview } from "./holder-consent.mjs";
 
 function configured(file) {
   // This is a locally installed trusted configuration, not a holder/verifier
@@ -37,11 +38,14 @@ try {
     // preview file. The human must inspect it before confirming its exact ID.
     privateWrite(args[0], JSON.stringify(ticket, null, 2) + "\n");
     console.log(JSON.stringify({ previewWritten: true, authorizationRequired: true }));
-  } else if (operation === "present" && args.length === 4) {
+  } else if (["present", "present-authorized"].includes(operation) && args.length === 4) {
     const [ticketPath, confirmedID, vaultPath, outputPath] = args;
-    const ticket = JSON.parse(safeRead(ticketPath));
+    const rawTicket = safeRead(ticketPath);
+    const ticket = JSON.parse(rawTicket);
+    const confirmation = operation === "present-authorized"
+      ? authorizedPreview(rawTicket, JSON.parse(safeRead(confirmedID))) : confirmedID;
     const key = unlock(vaultPath, fs.readFileSync(0, "utf8").replace(/\r?\n$/, ""));
-    const presentation = await releaseRetained(config.state, c, key, ticket, confirmedID, bindGenuineEvaluator);
+    const presentation = await releaseRetained(config.state, c, key, ticket, confirmation, bindGenuineEvaluator);
     privateWrite(outputPath, presentation);
     console.log(JSON.stringify({ presentationWritten: true }));
   } else if (operation === "verify" && args.length === 1) {

@@ -17,6 +17,8 @@ export type Binding = {
   claimOnlyAllowed?: boolean; claimOnlyReview?: ReviewReceipt | null;
 };
 export type ReviewListing = EvidenceScope & { evidence: ReviewItem[]; binding: Binding | null };
+export type IssuanceReadiness = { eligible: boolean; evidenceReady: boolean; signingEnabled: boolean; reason: string };
+export type IssuedCredentialReceipt = { credentialId: string; mediaType: "application/dc+sd-jwt" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const digest = /^[0-9a-f]{64}$/;
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -80,6 +82,43 @@ export class EvidenceReviewClient {
     if (!/^[A-Za-z0-9_.-]{1,64}$/.test(scope.caseId) || !/^[A-Za-z0-9_.-]{1,96}$/.test(scope.checkId)
       || [".", ".."].includes(scope.caseId) || [".", ".."].includes(scope.checkId) || (upload !== undefined && !uuid.test(upload))) throw new ReviewError(400);
     return `/v1/cases/${encodeURIComponent(scope.caseId)}/checks/${encodeURIComponent(scope.checkId)}/evidence${upload ? `/${upload}` : ""}`;
+  }
+  private issuancePath(binding: Binding, principal: string, action: string): string {
+    if (!uuid.test(binding.requestId) || !uuid.test(principal) || binding.subjectId === principal
+      || binding.reviewContext !== "AUTHORITATIVE" || !binding.contextValid || !binding.requiredCheck || !binding.reviewerEligible
+      || binding.issuerId !== "https://cvera.app" || binding.claimType !== "employment.role"
+      || !binding.employerId) throw new ReviewError(403);
+    return `/v1/employer/requests/${binding.requestId}/${action}`;
+  }
+  // Readiness prepares evidence/authority only. It is not a signing capability
+  // or a current credential-verification result; issuance rechecks all gates.
+  async prepareIssuance(binding: Binding, principal: string): Promise<IssuanceReadiness> {
+    const path = this.issuancePath(binding, principal, "evidence-eligibility");
+    let data: unknown;
+    try { data = await (await this.request(path, { employer_id: binding.employerId })).json(); }
+    catch (e) { if (e instanceof ReviewError) throw e; throw new ReviewError(502); }
+    if (!object(data) || typeof data.eligible !== "boolean" || typeof data.evidenceReady !== "boolean"
+      || typeof data.signingEnabled !== "boolean" || typeof data.reason !== "string" || data.reason.length > 128
+      || (data.signingEnabled && !data.eligible)
+      || (data.eligible && (!data.evidenceReady || data.authorityDecision !== "AUTHORIZED"
+        || typeof data.authorityGrantId !== "string" || !data.authorityGrantId
+        || !Number.isSafeInteger(data.authorityRecordingPosition) || (data.authorityRecordingPosition as number) < 1
+        || data.manualPolicy !== "MANUAL_REVIEW_PILOT_V1" || typeof data.manifestId !== "string" || !uuid.test(data.manifestId)
+        || typeof data.manifestDigest !== "string" || !digest.test(data.manifestDigest)))) throw new ReviewError(502);
+    return { eligible: data.eligible, evidenceReady: data.evidenceReady, signingEnabled: data.signingEnabled, reason: data.reason };
+  }
+  async issueCredential(binding: Binding, principal: string): Promise<IssuedCredentialReceipt> {
+    const path = this.issuancePath(binding, principal, "issue-evidence");
+    let data: unknown;
+    try { data = await (await this.request(path, { employer_id: binding.employerId })).json(); }
+    catch (e) { if (e instanceof ReviewError) throw e; throw new ReviewError(502, true); }
+    // Transport/operation receipt validation only. No crypto or reliance logic
+    // is duplicated here, and the raw credential is not retained by this view.
+    if (!object(data) || typeof data.credentialId !== "string" || !uuid.test(data.credentialId)
+      || data.mediaType !== "application/dc+sd-jwt" || data.policy !== "employment.authoritative/manual-evidence-pilot/v1"
+      || data.scanPolicy !== "MANUAL_REVIEW_PILOT_V1" || typeof data.credential !== "string"
+      || data.credential.length > 1048576 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+~$/.test(data.credential)) throw new ReviewError(502, true);
+    return { credentialId: data.credentialId, mediaType: "application/dc+sd-jwt" };
   }
   async assignments(): Promise<EvidenceCheck[]> {
     // Reuse the existing discovery contract/validator with this client's guarded transport.

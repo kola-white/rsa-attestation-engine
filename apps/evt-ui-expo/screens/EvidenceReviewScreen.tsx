@@ -6,7 +6,7 @@ import * as Crypto from "expo-crypto";
 import { useAuth } from "@/src/auth/AuthContext";
 import { API_BASE_URL } from "@/src/config/auth";
 import { EvidenceCheck } from "@/src/api/evidence";
-import { Binding, Decision, EvidenceReviewClient, ReviewError, ReviewItem, ReviewListing, ReviewReceipt, ReviewSubmissionGate, validRationale } from "@/src/api/evidenceReview";
+import { Binding, Decision, EvidenceReviewClient, IssuanceReadiness, IssuedCredentialReceipt, ReviewError, ReviewItem, ReviewListing, ReviewReceipt, ReviewSubmissionGate, validRationale } from "@/src/api/evidenceReview";
 import { inspectDocument } from "@/src/api/reviewDocument";
 
 const errorMessage = (error: unknown) => error instanceof ReviewError ? error.message : "Evidence review is unavailable. Refresh and try again.";
@@ -20,10 +20,11 @@ function ClaimContext({ binding }: { binding: Binding | null }) {
   const [details, setDetails] = useState(false);
   if (!binding) return <Text className="text-base text-red-700 dark:text-red-400">No bound employment request is available. Decisions are disabled.</Text>;
   return <View className="gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800">
-    <Text className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">Employment claim</Text>
+    <Text className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">Role claim</Text>
     <Text className="text-base font-semibold text-amber-800 dark:text-amber-300">{binding.reviewContext === "SIMULATED_UAT" ? "Simulated UAT — evidence review only. Not an employer-authorized verification." : binding.reviewContext === "AUTHORITATIVE" ? "Authoritative review context — review alone does not issue or verify a credential." : "Unclassified context — decisions are disabled."}</Text>
     <Text selectable className="text-base text-zinc-800 dark:text-zinc-200">Employer: {binding.employerId}{"\n"}Claim: {binding.claimType}{"\n"}Issuer: {binding.issuerId}</Text>
     <Text className="text-sm text-zinc-600 dark:text-zinc-300">Read the complete submitted claim below. Where supporting documents are present, compare them with the claim.</Text>
+    <Text className="text-sm text-zinc-600 dark:text-zinc-300">An organizational role does not by itself establish employee, payroll or tax classification.</Text>
     <Text selectable className="text-sm text-zinc-900 dark:text-zinc-100">{JSON.stringify(binding.claimSnapshot, null, 2)}</Text>
     <Text selectable className="text-xs text-zinc-600 dark:text-zinc-300">Frozen claim version: {binding.requestVersion}{"\n"}Claim SHA-256: {binding.claimDigest}</Text>
     <Button label={details ? "Hide request identifiers" : "Show request identifiers and integrity details"} onPress={() => setDetails(!details)} />
@@ -159,6 +160,56 @@ function Attachment({ item, listing, client, principal, refresh, gate }: {
   </View>;
 }
 
+export function CredentialIssuance({ binding, client, principal }: { binding: Binding; client: EvidenceReviewClient; principal: string }) {
+  const [ready, setReady] = useState<IssuanceReadiness | null>(null);
+  const [issued, setIssued] = useState<IssuedCredentialReceipt | null>(null);
+  const [confirming, setConfirming] = useState(false), [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false), [error, setError] = useState<string | null>(null);
+  const alive = useRef(true), active = useRef(false);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const permitted = binding.reviewContext === "AUTHORITATIVE" && binding.contextValid && binding.requiredCheck
+    && binding.reviewerEligible && binding.subjectId !== principal;
+  const canIssue = permitted && ready?.eligible === true && ready.signingEnabled === true && !issued && !uncertain && !busy;
+  async function check() {
+    if (!permitted || active.current || issued || uncertain) return;
+    active.current = true; setBusy(true); setError(null); setReady(null); setConfirming(false);
+    try { const data = await client.prepareIssuance(binding, principal); if (alive.current) setReady(data); }
+    catch { if (alive.current) setError("Evidence and authority readiness could not be established. Refresh or ask the case operator to check access and prerequisites."); }
+    finally { active.current = false; if (alive.current) setBusy(false); }
+  }
+  async function issue() {
+    if (!canIssue || !confirming || active.current) return;
+    active.current = true; setBusy(true); setError(null);
+    try { const receipt = await client.issueCredential(binding, principal); if (alive.current) setIssued(receipt); }
+    catch (e) { if (alive.current) {
+      const ambiguous = !(e instanceof ReviewError) || e.uncertain;
+      setUncertain(ambiguous);
+      setError(ambiguous
+        ? "Credential issuance could not be confirmed. Stop here; the case operator must reconcile the recorded receipt before another attempt."
+        : "A final issuance check did not pass, or your access has ended. Ask the case operator to check the holder binding, current mandate and request before continuing.");
+    } }
+    finally { active.current = false; if (alive.current) { setBusy(false); setReady(null); setConfirming(false); } }
+  }
+  if (!permitted) return null;
+  return <View className="gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
+    <Text accessibilityRole="header" className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">Portable credential issuance</Text>
+    <Text className="text-base text-zinc-700 dark:text-zinc-300">Your evidence decision and credential issuance are separate operations. Issue only under your current case-specific mandate after completing your genuine review.</Text>
+    {issued ? <Text accessibilityLiveRegion="polite" className="text-base text-zinc-900 dark:text-zinc-100">Credential issued. The holder can retrieve and export it through their request. Issuance alone is not a current verification determination.</Text> : <>
+      <Button label={busy ? "Working…" : "Check evidence and authority readiness"} disabled={busy || uncertain} onPress={() => void check()} />
+      {ready ? <Text accessibilityLiveRegion="polite" className="text-base text-zinc-900 dark:text-zinc-100">{!ready.eligible || !ready.evidenceReady
+        ? "Required evidence or issuer authority is incomplete. No credential has been issued by this readiness check."
+        : !ready.signingEnabled ? "Evidence and authority are ready, but an eligible signing credential is unavailable. Issuance is disabled."
+        : "Evidence, authority and signing readiness checks passed. Holder binding, the current mandate and all final policy checks are still revalidated when issuing."}</Text> : null}
+      {confirming ? <>
+        <Text className="text-base text-zinc-900 dark:text-zinc-100">Issue the holder-bound credential for this exact bound claim? This does not change your recorded review or establish current verification.</Text>
+        <Button label="Confirm and issue signed credential" disabled={!canIssue} onPress={() => void issue()} />
+        <Button label="Cancel issuance" disabled={busy} onPress={() => setConfirming(false)} />
+      </> : <Button label="Review credential issuance" disabled={!canIssue} onPress={() => setConfirming(true)} />}
+    </>}
+    {error ? <Text accessibilityLiveRegion="polite" className="text-base text-red-700 dark:text-red-400">{error}</Text> : null}
+  </View>;
+}
+
 // Reset all sensitive UI state when the authenticated principal or session changes.
 export function EvidenceReviewScreen() {
   const { user, accessToken, status } = useAuth();
@@ -214,6 +265,7 @@ function ReviewSession({ principal, token, requestId }: { principal: string; tok
           {listing.binding && (listing.binding.claimOnlyAllowed || listing.binding.claimOnlyReview) ? <ClaimOnlyReview key={`${revision}/${listing.caseId}/${listing.checkId}/claim`} listing={listing} client={client} principal={principal} refresh={refresh} gate={gate} /> : null}
           {listing.evidence.length === 0 && !listing.binding?.claimOnlyAllowed ? <Text className="text-base text-zinc-700 dark:text-zinc-300">No received evidence is available for this check. No decision can be recorded.</Text> : null}
           {listing.evidence.map(item => <Attachment key={`${revision}/${listing.caseId}/${listing.checkId}/${item.uploadId}`} item={item} listing={listing} client={client} principal={principal} refresh={refresh} gate={gate} />)}
+          {listing.binding ? <CredentialIssuance key={`issuance/${principal}/${listing.binding.bindingId}/${listing.binding.claimDigest}`} binding={listing.binding} client={client} principal={principal} /> : null}
         </> : null}
       </View>
     </ScrollView>

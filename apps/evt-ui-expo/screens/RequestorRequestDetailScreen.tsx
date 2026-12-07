@@ -107,7 +107,7 @@ export const RequestorRequestDetailScreen: React.FC = () => {
   }, [accessToken, apiUrl, request_id, requestIdentity, user?.id]);
 
   const displayStatus = useMemo((): string => {
-    if (status === "ATTESTED") return "Verified";
+    if (status === "ATTESTED") return "Attestation recorded";
     return status;
   }, [status]);
 
@@ -206,7 +206,7 @@ export const RequestorRequestDetailScreen: React.FC = () => {
       setStatus(newStatus);
       Alert.alert(
         "Submitted",
-        `Status: ${newStatus === "ATTESTED" ? "Verified" : newStatus}`,
+        `Status: ${newStatus === "ATTESTED" ? "Attestation recorded" : newStatus}`,
       );
     } finally {
       setBusy(false);
