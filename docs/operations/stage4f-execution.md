@@ -6,6 +6,18 @@ authorization is the owner's consolidated Stage 4F authorization, December 6,
 
 ## Current checkpoint — December 6, 2026
 
+Subsequent local governed-publication work is described in
+[the implementation architecture](../architecture/stage4f-governed-publication.md)
+and [its regression record](../validation/stage4f/publication-outbox-regression.json).
+It adds an immutable signed outbox, a one-connection publisher lease, conditional
+Spaces distribution, raw JWT aliases and atomic bulk pointers. A private provider
+probe passed and was cleaned up. Full local Go regression: 634 tests/subtests,
+zero skipped; targeted database tests: 27; isolated Node 20: 20 vectors plus four
+retained scenarios, 54 matching evaluations and four CLI checks. These are
+engineering/synthetic results, not genuine lifecycle evidence. Migrations
+000025–000026 and publication activation remain pending at this checkpoint.
+No production authority/status projection or genuine credential was created.
+
 The portable holder/access increment is integrated in
 [PR #159](https://github.com/kola-white/rsa-attestation-engine/pull/159).
 Reviewed feature: `98718b1f28e33dc5c3eb1382d46c01303467f624`.

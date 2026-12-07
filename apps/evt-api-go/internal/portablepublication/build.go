@@ -80,6 +80,16 @@ func publicKey(k ec.KeyBinding) (pt.Key, error) {
 	return p, nil
 }
 
+// Anchor derives explicit bounded public trust from an operator-selected,
+// registered root. It does not infer trust from a JWT's own header or payload.
+func Anchor(k ec.KeyBinding) (pt.Anchor, error) {
+	p, err := publicKey(k)
+	if err != nil {
+		return pt.Anchor{}, err
+	}
+	return pt.Anchor{Issuer: k.Issuer, KID: k.KID, Key: p.JWK, ValidFrom: &p.From, ValidUntil: &p.Until}, nil
+}
+
 // Build accepts a trusted coherent snapshot, never an agent's authority assertion.
 // It deliberately publishes one explicitly selected authorization, not every
 // historical/synthetic relationship present in the private journal.

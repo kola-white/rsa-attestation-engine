@@ -8,10 +8,10 @@ import (
 	"github.com/google/uuid"
 )
 
-func scopedIssuerSetup(t *testing.T) issuedFixture {
+func scopedIssuerSetup(t *testing.T, uris ...string) issuedFixture {
 	t.Helper()
 	x := issuanceSetup(t)
-	portableSetup(t, x)
+	portableSetup(t, x, uris...)
 	// The deliberately minimal evidence fixture omits this existing production
 	// column used by Repo.CandidateSubmit's accepted AUTO dispatch path.
 	evidenceExec(t, x.f.pool, `ALTER TABLE evt_requests ADD COLUMN IF NOT EXISTS attestation_dispatched_at timestamptz`)
