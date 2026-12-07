@@ -1,0 +1,19 @@
+{
+  "classification": "SYNTHETIC_COMPONENT_INTERACTION",
+  "nativeHostsSubstituted": true,
+  "physicalDeviceAcceptance": false,
+  "tests": 10,
+  "passed": [
+    "Cancellation sends no issuance request",
+    "Explicit confirmation and concurrent-click gate; receipt never claims current verification or exposes credential",
+    "ineligible remains disabled",
+    "no-signer remains disabled",
+    "malformed remains disabled",
+    "ambiguous is sanitized and cannot issue from stale readiness",
+    "denied is sanitized and cannot issue from stale readiness",
+    "synthetic hides issuance without transport",
+    "self hides issuance without transport",
+    "invalid-context hides issuance without transport"
+  ],
+  "browser": "Chrome/158.0.8127.108"
+}

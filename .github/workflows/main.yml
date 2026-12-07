@@ -48,6 +48,7 @@ jobs:
           npm run test:ci 2>&1 | tee .ci-evidence/node-tests.txt
           npm run test:requestor-review-ui 2>&1 | tee .ci-evidence/requestor-review-ui-tests.txt
           npm run test:credential-ui
+          npm run test:holder-consent
           npm run typecheck:expo
 
       - name: Set up Go

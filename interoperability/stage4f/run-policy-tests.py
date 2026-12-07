@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='cvera-stage4f-policy-') as directory:
  assert len({case['inputs'][0]['credential'] for case in produced['cases']})==1
  fixtures['cases']+=produced['cases'];fixtures['publicationProjectionScenarios']=len(produced['cases'])
  public_only(fixtures);(stage/'fixtures.json').write_text(json.dumps(fixtures));projection.unlink()
- for relative in ['stage4b/verify.mjs','stage4c/verify.mjs','stage4d/verify.mjs','stage4e/report.mjs','stage4e/client.mjs','stage4e/session.mjs','stage4e/vault.mjs','stage4f/test-policy-fixtures.mjs','stage4f/holder-cli.mjs']:
+ for relative in ['stage4b/verify.mjs','stage4c/verify.mjs','stage4d/verify.mjs','stage4e/report.mjs','stage4e/client.mjs','stage4e/session.mjs','stage4e/vault.mjs','stage4f/test-policy-fixtures.mjs','stage4f/holder-cli.mjs','stage4f/holder-consent.mjs']:
   dest=stage/relative;dest.parent.mkdir(exist_ok=True);shutil.copy2(ROOT/'interoperability'/relative,dest)
  (stage/'node_modules').mkdir();shutil.copytree(ROOT/'node_modules/jose',stage/'node_modules/jose')
  result=json.loads(capture(['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--user','65534:65534','--memory','256m','--cpus','1','--tmpfs','/tmp:rw,noexec,nosuid,size=16m','--mount',f'type=bind,source={stage},target=/work,readonly','node:20','node','/work/stage4f/test-policy-fixtures.mjs','/work/go-verifier','/work/fixtures.json']))

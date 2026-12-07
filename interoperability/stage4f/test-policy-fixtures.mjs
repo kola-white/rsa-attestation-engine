@@ -69,6 +69,14 @@ for (const c of fixtures.cases) {
       assert.equal(preview.credentialFingerprint,hash(packet.credential));
       assert.equal(preview.verifier,input.transaction.verifier);
       localCliChecks++;
+      const declined=write("declined-native-receipt.json",{
+        version:1,decision:"DECLINED",ticketId:preview.id,
+        previewSHA256:hash(fs.readFileSync(dir+"/preview.json","utf8")),authorizedAt:input.base.policy.now,
+      });
+      assert.throws(()=>cli("present-authorized",configPath,dir+"/preview.json",declined,
+        dir+"/no-holder-key-present",dir+"/forbidden-presentation.sd-jwt"));
+      assert.equal(fs.existsSync(dir+"/forbidden-presentation.sd-jwt"),false);
+      localCliChecks++;
       conf.state=dir+"/verifier-cli.state";
       const verifierConfig=write("verifier-config.json",conf);
       const presentationPath=write("presentation.sd-jwt",input.presentation);
