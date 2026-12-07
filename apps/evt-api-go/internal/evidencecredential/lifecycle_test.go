@@ -63,7 +63,7 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := ec.Facts{Claims: original, Key: p.Key, TokenDigest: ec.Digest([]byte(artifact)), Snapshot: p.Snapshot, Manifest: p.Manifest, KnownStatus: true, BindingValid: true}
+	f := ec.Facts{Claims: original, Key: p.Key, TokenDigest: ec.Digest([]byte(artifact)), Snapshot: p.Snapshot, Manifest: p.Manifest, KnownStatus: true, BindingValid: true, OriginalAdjudicatedAt: now.Add(-2 * time.Minute)}
 	before, _ := json.Marshal(f)
 	prepared := p
 	prepared.Now = now.Add(31 * time.Minute) // Renewal is permitted after credential expiry, not revocation.
@@ -74,7 +74,7 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if token == artifact || child.ID == original.ID || child.Lifecycle == nil || child.Lifecycle.RootID != original.ID || child.Lifecycle.ParentID != original.ID || child.Lifecycle.ParentSHA256 != f.TokenDigest || child.Lifecycle.AttestationAsOf != original.IssuedAt.Unix() || !child.ExpiresAt.After(original.ExpiresAt.Time) {
+	if token == artifact || child.ID == original.ID || child.Lifecycle == nil || child.Lifecycle.RootID != original.ID || child.Lifecycle.ParentID != original.ID || child.Lifecycle.ParentSHA256 != f.TokenDigest || child.Lifecycle.OriginalAdjudicatedAt != f.OriginalAdjudicatedAt.Unix() || !child.ExpiresAt.After(original.ExpiresAt.Time) {
 		t.Fatal("renewal failed to preserve immutable lineage/as-of time")
 	}
 	after, _ := json.Marshal(f)
@@ -93,7 +93,7 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 	next.Authority.RecordedThrough = next.Now
 	next.Status = &ec.CredentialStatus{List: ec.StatusListReference{Index: 39, URI: p.Status.List.URI}}
 	successor, _, err := ec.RenewLocked(ctx, next, childFacts, "SUPERSEDE", s)
-	if err != nil || successor.Lifecycle == nil || successor.Lifecycle.ParentID != child.ID || successor.Lifecycle.RootID != original.ID || successor.Lifecycle.AttestationAsOf != original.IssuedAt.Unix() {
+	if err != nil || successor.Lifecycle == nil || successor.Lifecycle.ParentID != child.ID || successor.Lifecycle.RootID != original.ID || successor.Lifecycle.OriginalAdjudicatedAt != f.OriginalAdjudicatedAt.Unix() {
 		t.Fatal("supersession lost original attestation", err)
 	}
 	t.Run("rotated-current-key-retains-original-expired-artifact-integrity", func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 		p2.Authority.RecordedThrough = p2.Now
 		p2.Key = ec.KeyBinding{Issuer: ec.Issuer, KID: rotated.KeyID(), Fingerprint: ec.Fingerprint(rotated.PublicKey()), PublicKey: rotated.PublicKey(), ValidFrom: p2.Now.Add(-time.Minute), ValidUntil: p2.Now.Add(time.Hour)}
 		rotatedClaims, rotatedToken, err := ec.RenewLocked(ctx, p2, f, "RENEW", rotated)
-		if err != nil || rotatedClaims.CredentialFingerprint == original.CredentialFingerprint || rotatedClaims.Lifecycle.AttestationAsOf != original.IssuedAt.Unix() {
+		if err != nil || rotatedClaims.CredentialFingerprint == original.CredentialFingerprint || rotatedClaims.Lifecycle.OriginalAdjudicatedAt != f.OriginalAdjudicatedAt.Unix() {
 			t.Fatal("rotation failed", err)
 		}
 		keys := lifecycleRegistry{s.KeyID(): s.PublicKey(), rotated.KeyID(): rotated.PublicKey()}
@@ -122,10 +122,14 @@ func TestRenewalPreservesOriginalAttestation(t *testing.T) {
 			t.Fatal("new-key profile verification failed", err)
 		}
 	})
-	for _, name := range []string{"revoked", "unknown-status", "disqualified", "invalid-parent-key", "revoked-parent-key", "changed-claim", "changed-snapshot", "changed-manifest", "changed-subject", "changed-holder", "missing-holder", "reused-index", "changed-list", "missing-status", "unavailable-authority", "revoked-authority", "invalid-current-key", "backdated-renewal", "reinstatement"} {
+	for _, name := range []string{"missing-adjudication-time", "future-adjudication-time", "revoked", "unknown-status", "disqualified", "invalid-parent-key", "revoked-parent-key", "changed-claim", "changed-snapshot", "changed-manifest", "changed-subject", "changed-holder", "missing-holder", "reused-index", "changed-list", "missing-status", "unavailable-authority", "revoked-authority", "invalid-current-key", "backdated-renewal", "reinstatement"} {
 		t.Run(name, func(t *testing.T) {
 			bad, parent, action := prepared, f, "RENEW"
 			switch name {
+			case "missing-adjudication-time":
+				parent.OriginalAdjudicatedAt = time.Time{}
+			case "future-adjudication-time":
+				parent.OriginalAdjudicatedAt = now.Add(time.Minute)
 			case "revoked":
 				parent.ClaimRevoked = true
 			case "unknown-status":

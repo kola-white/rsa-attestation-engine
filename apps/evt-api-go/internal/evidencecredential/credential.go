@@ -212,6 +212,9 @@ type Facts struct {
 	KnownStatus, ClaimRevoked, BindingValid bool
 	Authority                               authority.AuthoritySnapshot
 	EvaluatedAt                             time.Time
+	// Resolved from the original immutable human review records for lifecycle
+	// operations. Never inferred from credential issuance or renewal time.
+	OriginalAdjudicatedAt time.Time
 }
 
 type Resolver interface {

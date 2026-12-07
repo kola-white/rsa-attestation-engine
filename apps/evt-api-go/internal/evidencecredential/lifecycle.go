@@ -8,16 +8,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// Lifecycle preserves the original attestation's as-of time. Renewal extends
+// Lifecycle preserves the original review's adjudication time. Renewal extends
 // credential validity under current authority; it does not attest that the role
 // facts have been checked again or remained unchanged since that attestation.
 // These optional signed application claims do not change the SD-JWT VC format.
 type Lifecycle struct {
-	Action          string `json:"action"`
-	ParentID        string `json:"parent_id"`
-	RootID          string `json:"root_id"`
-	ParentSHA256    string `json:"parent_sha256"`
-	AttestationAsOf int64  `json:"attestation_as_of"`
+	Action                string `json:"action"`
+	ParentID              string `json:"parent_id"`
+	RootID                string `json:"root_id"`
+	ParentSHA256          string `json:"parent_sha256"`
+	OriginalAdjudicatedAt int64  `json:"original_adjudicated_at"`
 }
 
 func (l Lifecycle) valid(c Claims) bool {
@@ -25,7 +25,7 @@ func (l Lifecycle) valid(c Claims) bool {
 	_, rootErr := uuid.Parse(l.RootID)
 	return (l.Action == "RENEW" || l.Action == "SUPERSEDE") && parentErr == nil && rootErr == nil &&
 		l.ParentID != c.ID && l.RootID != c.ID && digestValid(l.ParentSHA256) &&
-		l.AttestationAsOf > 0 && c.IssuedAt != nil && l.AttestationAsOf <= c.IssuedAt.Unix()
+		l.OriginalAdjudicatedAt > 0 && c.IssuedAt != nil && l.OriginalAdjudicatedAt <= c.IssuedAt.Unix()
 }
 
 // RenewLocked is an internal signing primitive, never an authorization endpoint.
@@ -38,6 +38,8 @@ func (l Lifecycle) valid(c Claims) bool {
 func RenewLocked(ctx context.Context, p Prepared, parent Facts, action string, signer Signer) (Claims, string, error) {
 	previous := parent.Claims
 	if (action != "RENEW" && action != "SUPERSEDE") || !previous.valid() ||
+		parent.OriginalAdjudicatedAt.IsZero() || parent.OriginalAdjudicatedAt.Unix() <= 0 ||
+		parent.OriginalAdjudicatedAt.Unix() > previous.IssuedAt.Unix() ||
 		!parent.KnownStatus || parent.ClaimRevoked || !parent.BindingValid || !digestValid(parent.TokenDigest) ||
 		!parent.Key.valid(previous.IssuedAt.Time) || previous.CredentialFingerprint != parent.Key.Fingerprint ||
 		parent.Snapshot != p.Snapshot || parent.Manifest != p.Manifest ||
@@ -64,10 +66,12 @@ func RenewLocked(ctx context.Context, p Prepared, parent Facts, action string, s
 		return Claims{}, "", ErrIneligible
 	}
 	lineage := &Lifecycle{Action: action, ParentID: previous.ID, RootID: previous.ID,
-		ParentSHA256: parent.TokenDigest, AttestationAsOf: previous.IssuedAt.Unix()}
+		ParentSHA256: parent.TokenDigest, OriginalAdjudicatedAt: parent.OriginalAdjudicatedAt.Unix()}
 	if previous.Lifecycle != nil {
+		if previous.Lifecycle.OriginalAdjudicatedAt != parent.OriginalAdjudicatedAt.Unix() {
+			return Claims{}, "", ErrIneligible
+		}
 		lineage.RootID = previous.Lifecycle.RootID
-		lineage.AttestationAsOf = previous.Lifecycle.AttestationAsOf
 	}
 	// Reuse the one issuance/profile/authority/signing implementation. No second
 	// cryptographic engine or synthetic-to-genuine classification override.
