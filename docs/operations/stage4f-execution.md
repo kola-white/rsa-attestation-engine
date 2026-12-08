@@ -490,3 +490,39 @@ the client suite passes 59 tests and Expo TypeScript reports zero diagnostics.
 See `docs/validation/stage4f/auth-diagnostic-privacy.json`. Reload existing clients
 after deployment before the next genuine sign-in; no live tokens were collected
 or printed, and no third-party compromise or global session rotation is inferred.
+
+### Mac-controlled holder operations
+
+`interoperability/stage4f/mac-holder.swift` is a local operational broker for the
+existing Stage 4E encrypted vault and Stage 4F holder CLI. It is not a new
+presentation protocol or a hosted service. Install its compiled executable and a
+restricted, hash-pinned runtime manifest beneath the holder's private recovery
+folder. Keep the holder data separate from browser authentication, issuer keys,
+original evidence and verifier inputs.
+
+The broker stores a random vault passphrase in a dedicated macOS Keychain item
+with executable-specific access. It delivers the passphrase over stdin to the
+existing CLI in a pinned Node 20 container with networking disabled, a read-only
+root, an unprivileged user, bounded memory/CPU and a 45-second command timeout.
+Only the curated runtime and holder data are mounted. There is no secret export
+command. The non-secret `selftest` exercises Keychain storage/retrieval and
+isolated stdin delivery before genuine key creation. `init` refuses existing
+outputs or a duplicate Keychain item; failures require reconciliation, not
+automatic regeneration.
+
+Before `proof`, the holder must personally confirm the actual claim and public
+key fingerprint. The protected manifest records that confirmation and the exact
+public JWK digest. A proof also requires the expected issuer, a well-formed fresh
+challenge and a current timestamp. Binding uses the actual requestor's
+application session through the existing challenge/binding endpoints. Operator
+access does not substitute for a requestor session. Each later presentation
+still requires the existing authenticated disclosure preview and matching
+context-specific consent receipt.
+
+This is software-key custody: retain both the encrypted vault and access to its
+Keychain passphrase. Hardware non-exportability, universal cross-device recovery
+and total-host-loss recovery are not established. The broker uses the existing
+macOS Keychain ACL APIs, which carry deprecation warnings; support is bounded to
+the tested Mac configuration. Do not copy the vault, Keychain data, credentials,
+genuine artifacts, consent receipts or local configuration into Git. Never
+mount the holder vault or Keychain access in an independent verifier environment.

@@ -1,0 +1,23 @@
+{
+  "scope": "Local Mac operational broker over existing Stage4E vault and Stage4F CLI; genuine lifecycle acceptance pending",
+  "source": "interoperability/stage4f/mac-holder.swift",
+  "validation": {
+    "swift_compilation": "PASS; existing macOS Keychain ACL API deprecation warnings retained",
+    "non_secret_keychain_and_isolated_stdin_selftest": "PASS",
+    "node": "20.20.2",
+    "network": "none",
+    "container_root": "read-only",
+    "container_principal": "unprivileged holder UID/GID",
+    "limits": "256 MiB, 1 CPU, child timeout 45 seconds",
+    "real_holder_key_creation": "Observed encrypted vault and public JWK created; no private key export",
+    "specific_holder_confirmation": "PENDING; not supplied by operator",
+    "production_binding": "PENDING; actual requestor session required",
+    "independent_genuine_presentation": "PENDING"
+  },
+  "limitations": [
+    "Mac Keychain and encrypted vault retention required",
+    "No universal cross-device or total-host-loss recovery claim",
+    "No hardware non-exportability claim",
+    "Runtime selftest is not physical-device or genuine lifecycle acceptance"
+  ]
+}
