@@ -27,14 +27,14 @@ export const LoginScreen: React.FC = () => {
     setError(null);
 
     const trimmedEmail = email.trim();
-    console.log("[LoginScreen] submit", { email, trimmedEmail, passwordLen: password.length });
+
     if (!trimmedEmail || !password) {
       setError('Please enter both email and password.');
       return;
     }
 
     if (status === "authenticated") {
-      console.log("[LoginScreen] blocked login — already authenticated");
+
       return;
     }
 

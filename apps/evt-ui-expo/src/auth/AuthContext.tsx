@@ -85,7 +85,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       });
 
       if (!res.ok) {
-        console.log("[Auth][web whoami] no active session", res.status);
+
         return false;
       }
 
@@ -96,9 +96,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           ? session.identity.id
           : undefined;
 
-
       if (!kratosIdentityId) {
-        console.log("[Auth][web whoami] missing identity id", session);
+
         return false;
       }
 
@@ -111,7 +110,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       });
 
       if (!exchangeRes.ok) {
-        console.log("[Auth][web exchange] failed", exchangeRes.status);
+
         return false;
       }
 
@@ -123,17 +122,16 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setSessionExpiredReason(null);
       setStatus("authenticated");
 
-      console.log("[Auth][web exchange] success", tokens.user);
       return true;
     } catch (error) {
-      console.log("[Auth][web whoami] request failed", error);
+
       return false;
     }
   }, []);
 
   // [DEV] minimal state logging
   useEffect(() => {
-    console.log("[Auth][state] status:", status, "user:", user?.id ?? null);
+
   }, [status, user]);
 
   // --- Helpers: refresh token storage --------------------------------------
@@ -161,10 +159,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   }
 
   const refreshToken = await getStoredRefreshToken();
-  console.log(
-  "[Auth][refresh] FULL refresh token:",
-  refreshToken
-);
 
   return refreshToken !== null && refreshToken.length > 0;
 }, [getStoredRefreshToken]);
@@ -172,12 +166,12 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const clearStoredRefreshToken = useCallback(async () => {
     if (Platform.OS === "web") {
       localStorage.removeItem(REFRESH_TOKEN_KEY);
-      console.log("[Auth][clearStoredRefreshToken] refresh token cleared (web)");
+
       return;
     }
 
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
-    console.log("[Auth][clearStoredRefreshToken] refresh token cleared (native)");
+
   }, []);
 
   // --- Deterministic session-expired transition ----------------------------
@@ -185,7 +179,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const markSessionExpired = useCallback(
     async (reason: SessionExpiredReason) => {
       // [DEV]
-      console.log("[Auth][sessionExpired] reason:", reason);
 
       // Clear in-memory state first (prevents races with UI + fetch calls)
       setAccessToken(null);
@@ -206,7 +199,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   const beginReauth = useCallback(() => {
     // [DEV]
-    console.log("[Auth][beginReauth] -> unauthenticated (Login)");
+
     setSessionExpiredReason(null);
     setStatus("unauthenticated");
   }, []);
@@ -223,7 +216,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
       if (!res.ok) {
         const text = await res.text();
-        console.log("[AuthProvider][token-exchange] failed", res.status, text);
+
         throw new AuthError(
           "token_exchange_failed",
           "Could not complete sign-in. Please try again.",
@@ -232,8 +225,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       }
 
       const data = (await res.json()) as TokenPair;
-      console.log("[Auth][login] exchange OK. access_token prefix:", data.access_token.slice(0, 12));
-      console.log("[Auth][login] exchange OK. refresh_token prefix:", data.refresh_token.slice(0, 12));
+
       return data;
     },
     []
@@ -247,24 +239,17 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     if (refreshInFlightRef.current) return refreshInFlightRef.current;
 
     refreshInFlightRef.current = (async () => {
-      console.log("[Auth][refresh] called");
 
       const refreshToken = await getStoredRefreshToken();
-      console.log("[Auth][refresh] stored refresh token present?", !!refreshToken);
 
       if (!refreshToken) {
-        console.log("[Auth][refresh] no token -> unauthenticated");
+
         setAccessToken(null);
         setUser(null);
         setSessionExpiredReason(null);
         setStatus("unauthenticated");
         return { ok: false };
       }
-
-      console.log(
-        "[Auth][refresh] sending refresh token prefix:",
-        refreshToken.slice(0, 12)
-      );
 
       let res: Response;
       try {
@@ -274,7 +259,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           body: JSON.stringify({ refresh_token: refreshToken }),
         });
       } catch (e) {
-        console.log("[Auth][refresh] network exception:", String(e));
+
         await clearStoredRefreshToken();
         setAccessToken(null);
         setUser(null);
@@ -282,8 +267,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         setStatus("unauthenticated");
         return { ok: false };
       }
-
-      console.log("[Auth][refresh] response status:", res.status);
 
       if (res.status === 401) {
         await markSessionExpired("refresh_unauthorized");
@@ -300,9 +283,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       }
 
       const data = (await res.json()) as TokenPair;
-
-      console.log("[Auth][refresh] OK new access prefix:", data.access_token.slice(0, 12));
-      console.log("[Auth][refresh] OK new refresh prefix:", data.refresh_token.slice(0, 12));
 
       // IMPORTANT: update state, but ALSO return the new access token
       setAccessToken(data.access_token);
@@ -427,9 +407,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       if (!flowRes.ok) {
         const text = await flowRes.text();
 
-        console.log("[Auth][login] create flow failed status", flowRes.status);
-        console.log("[Auth][login] create flow failed body", text);
-
         let errorId: string | undefined;
 
         try {
@@ -466,9 +443,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       }
 
       const flow = (await flowRes.json()) as KratosLoginFlow;
-      console.log("[Auth][login] flow.type", flow.type);
-      console.log("[Auth][login] flow.ui.action", flow.ui?.action);
-      console.log("[Auth][login] flow.ui.method", flow.ui?.method);
 
       // 2) Submit credentials
       const identifier = (email ?? "").trim().toLowerCase();
@@ -480,11 +454,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
             )?.attributes?.value
           : undefined;
 
-      console.log("[Auth][login] csrfToken present?", !!csrfToken);
-      console.log("[Auth][login] csrfToken prefix", csrfToken?.slice(0, 12) ?? null);
-
       if (Platform.OS === "web" && !csrfToken) {
-        console.log("[Auth][login] Missing csrfToken", JSON.stringify(flow.ui.nodes ?? []));
+
         setStatus("unauthenticated");
         throw new AuthError(
           "missing_csrf_token",
@@ -499,8 +470,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         ...(Platform.OS === "web" ? { csrf_token: csrfToken } : {}),
       };
 
-      console.log("[Auth][login] submitBody keys", Object.keys(submitBody));
-
       const submitRes = await fetch(flow.ui.action, {
         method: flow.ui.method ?? "POST",
         headers: {
@@ -514,13 +483,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         body: JSON.stringify(submitBody),
       });
 
-      // ✅ log response status immediately
-      console.log("[Auth][login] submitRes.status", submitRes.status);
-      console.log("[Auth][login] submitRes.ok", submitRes.ok);
 
       const submitJson = await submitRes.json();
-
-      console.log("[Auth][login] submitJson", JSON.stringify(submitJson));
 
       if (submitRes.status === 400) {
         const msg = extractLoginErrorMessage(submitJson as KratosErrorResponse);
@@ -558,17 +522,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         throw new AuthError("missing_session_token", "Kratos did not return a session token.");
       }
 
-      console.log(
-        "[AuthProvider][login] session_token prefix",
-        loginResult.session_token.slice(0, 12)
-      );
-
       // 3) Exchange for YOUR tokens
       const tokens = await exchangeSessionToken(loginResult.session_token);
-      console.log(
-        "[Auth][login] exchange OK. refresh_token prefix:",
-        tokens.refresh_token.slice(0, 12)
-      );
 
       await storeRefreshToken(tokens.refresh_token);
       setAccessToken(tokens.access_token);
@@ -602,13 +557,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           },
           credentials: Platform.OS === "web" ? "include" : "omit",
         });
-        
-        console.log("[Auth][register] create flow.status", flowRes.status);
-        console.log("[Auth][register] create flow.ok", flowRes.ok);
 
         if (!flowRes.ok) {
           const text = await flowRes.text();
-          console.log("[Auth][register] create flow.body", text);
+
           setStatus("unauthenticated");
           throw new AuthError(
             "create_registration_flow_failed",
@@ -618,15 +570,10 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         }
 
         const flow = (await flowRes.json()) as KratosRegistrationFlow;
-        console.log("[Auth][register] flow.id", flow.id);
-        console.log("[Auth][register] flow.ui.action", flow.ui?.action);
-        console.log("[Auth][register] flow.ui.method", flow.ui?.method);
 
         // ✅ TS-safe: your types say KratosUi doesn't have nodes, but runtime DOES.
         // We log it without breaking compilation.
         const uiAny = flow.ui as unknown as { nodes?: unknown };
-        console.log("[Auth][register] flow.ui.nodes", JSON.stringify(uiAny.nodes ?? []));
-
 
         const csrfToken =
           Platform.OS === "web"
@@ -635,13 +582,8 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
               )?.attributes?.value
             : undefined;
 
-          console.log("[Auth][login] flow.type", flow.type);
-          console.log("[Auth][login] flow.ui.action", flow.ui.action);
-          console.log("[Auth][login] csrfToken present?", !!csrfToken);
-          console.log("[Auth][login] csrfToken prefix", csrfToken?.slice(0, 12) ?? null);
-
         if (Platform.OS === "web" && !csrfToken) {
-          console.log("[Auth][login] Missing csrfToken", JSON.stringify(flow.ui.nodes ?? []));
+
           setStatus("unauthenticated");
           throw new AuthError(
             "missing_csrf_token",
@@ -656,9 +598,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         ...(Platform.OS === "web" ? { csrf_token: csrfToken } : {}),
       };
 
-      console.log("[Auth][register] csrfToken present?", !!csrfToken);
-      console.log("[Auth][register] submitBody keys", Object.keys(submitBody));
-
       const submitRes = await fetch(flow.ui.action, {
         method: flow.ui.method ?? "POST",
         headers: {
@@ -672,9 +611,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         body: JSON.stringify(submitBody),
       });
 
-      console.log("[Auth][register] submitRes.status", submitRes.status);
-      console.log("[Auth][register] submitRes.ok", submitRes.ok);
-
       const submitText = await submitRes.text();
 
       let submitJson: unknown = null;
@@ -684,8 +620,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       } catch {
         submitJson = submitText;
       }
-
-      console.log("[Auth][register] submitJson", JSON.stringify(submitJson));
 
       if (submitRes.status === 400) {
         const msg =
@@ -735,16 +669,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
             )?.flow?.url
           : undefined;
 
-        console.log(
-          "[Auth][register] continue_with",
-          JSON.stringify(continueWith ?? null)
-        );
-
-        console.log(
-          "[Auth][register] verificationUrl",
-          verificationUrl ?? null
-        );
-
         setStatus("unauthenticated");
 
         if (verificationUrl) {
@@ -774,11 +698,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
           );
         }
 
-        console.log(
-          "[AuthProvider][registration] session_token prefix",
-          regResult.session_token.slice(0, 12)
-        );
-
         // 3) Exchange Kratos session_token for your JWTs
         const tokens = await exchangeSessionToken(regResult.session_token);
 
@@ -787,12 +706,12 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         setUser(tokens.user);
         setSessionExpiredReason(null);
         setStatus("authenticated");
-        console.log("[AuthProvider] AUTHENTICATED -> should render MainAppNavigator");
+
         return {
           kind: "authenticated",
         } satisfies RegisterResult;
       } catch (e) {
-        console.log("[AuthProvider][register] error", String(e));
+
         setStatus("unauthenticated"); // exits LOADING/GATE
         throw e;
       }
@@ -804,21 +723,17 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
 
   const logout: AuthContextValue["logout"] = useCallback(async () => {
     if (isLoggingOutRef.current) {
-      console.log("[Auth][logout] ignored duplicate request");
+
       return;
     }
 
     isLoggingOutRef.current = true;
     setIsLoggingOut(true);
 
-    console.log("[Auth][logout] called");
-
     try {
       const refreshToken = await getStoredRefreshToken();
-      console.log("[Auth][logout] has refresh token?", !!refreshToken);
 
       if (refreshToken) {
-        console.log("[Auth][logout] sending token prefix:", refreshToken.slice(0, 12));
 
         try {
           const res = await fetch(`${API_BASE_URL}/auth/logout`, {
@@ -830,10 +745,9 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
             body: JSON.stringify({ refresh_token: refreshToken }),
           });
 
-          console.log("[Auth][logout] EVT API status:", res.status);
         } catch (e) {
           // Do not trap the user in authenticated UI if app-domain logout fails.
-          console.log("[Auth][logout] EVT API call failed:", String(e));
+
         }
       }
 
@@ -846,8 +760,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
             },
             credentials: "include",
           });
-
-          console.log("[Auth][logout] Kratos logout flow status:", flowRes.status);
 
           if (flowRes.ok) {
             const flowJson = (await flowRes.json()) as {
@@ -863,15 +775,13 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
                 credentials: "include",
               });
 
-              console.log("[Auth][logout] Kratos logout status:", logoutRes.status);
             } else {
-              console.log("[Auth][logout] Kratos logout_url missing");
+
             }
           }
         } catch (e) {
-          // Local state is still cleared below, but this log matters:
-          // if web refresh silently reauthenticates, inspect this path first.
-          console.log("[Auth][logout] Kratos browser logout failed:", String(e));
+          // Clear local state even if browser logout fails; do not log session data.
+
         }
       }
 
@@ -882,7 +792,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setSessionExpiredReason(null);
       setStatus("unauthenticated");
 
-      console.log("[Auth][logout] complete -> unauthenticated");
     } finally {
       isLoggingOutRef.current = false;
       setIsLoggingOut(false);
@@ -904,10 +813,6 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       pathname === "/error";
 
     if (isKratosSelfServiceRoute) {
-      console.log(
-        "[Auth][web hydration] skipped on self-service route",
-        pathname
-      );
 
       setStatus("unauthenticated");
       return;

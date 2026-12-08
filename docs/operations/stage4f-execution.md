@@ -477,3 +477,16 @@ four isolated transport tests were subsequently transpiled to plain JavaScript
 and passed in Node 20 without host native dependencies. Native compilation first
 hit the local sandbox compiler-cache restriction and succeeded with that cache
 access approved. Neither preparation failure is counted as a passing test.
+
+## Authentication diagnostic privacy remediation
+
+Before genuine account operations, a targeted review found credential-bearing
+diagnostics in the existing authentication provider and login/registration
+screens. Console sinks were removed from those three surfaces. The non-logging
+TypeScript AST remains unchanged: authentication storage, CSRF, cookie handling,
+token exchange/renewal, authorization and user interactions are preserved.
+Six synthetic functional/privacy tests pass, including an isolated Node 20 run;
+the client suite passes 59 tests and Expo TypeScript reports zero diagnostics.
+See `docs/validation/stage4f/auth-diagnostic-privacy.json`. Reload existing clients
+after deployment before the next genuine sign-in; no live tokens were collected
+or printed, and no third-party compromise or global session rotation is inferred.

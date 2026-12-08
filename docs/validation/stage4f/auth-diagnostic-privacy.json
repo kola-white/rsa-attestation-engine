@@ -1,0 +1,18 @@
+{
+  "scope": "bounded authentication diagnostic privacy remediation before genuine account operations",
+  "finding": "Existing authentication diagnostics could print refresh/session/CSRF material, token prefixes, identities and raw flow responses.",
+  "remediation": "Removed console sinks from AuthContext, LoginScreen and RegisterScreen; no authentication storage, transport, authorization or user interaction behavior changed.",
+  "removedConsoleStatements": 74,
+  "nonLoggingTypeScriptASTUnchanged": true,
+  "syntheticAuthenticationTests": { "passed": 6, "failed": 0, "skipped": 0 },
+  "isolatedNode20": { "passed": 6, "failed": 0, "network": "none", "root": "read-only", "user": "unprivileged", "inputs": "curated public source and non-secret fixtures only" },
+  "clientSuite": { "passed": 59, "failed": 0, "skipped": 0 },
+  "expoTypeScript": "PASS: zero diagnostics",
+  "covered": ["native login and retained-session check", "refresh rotation and logout", "browser CSRF and cookie exchange", "missing CSRF denial", "invalid credential denial", "expired refresh-token denial", "no console sinks in the three authentication surfaces"],
+  "limitations": [
+    "Functional method tests substitute hook, storage and transport boundaries; they are not new physical-device acceptance or an external identity-provider acceptance exercise.",
+    "No live token values were collected or printed. The finding is source-confirmed diagnostic exposure, not evidence of third-party compromise.",
+    "Existing open or cached clients must reload the deployed build; this patch cannot erase prior local console history.",
+    "Initial test-harness execution omitted the provider's re-exported Kratos error module; the harness was corrected before all six tests passed."
+  ]
+}
