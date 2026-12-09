@@ -65,7 +65,7 @@ jobs:
         working-directory: apps/evt-api-go
         run: |
           set -o pipefail
-          go test ./... -count=1 -timeout=120s 2>&1 | tee ../../.ci-evidence/go-tests.txt
+          go test ./... -count=1 -timeout=300s 2>&1 | tee ../../.ci-evidence/go-tests.txt
 
       - name: Validate bounded recovery controls
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
@@ -285,7 +285,7 @@ jobs:
             },
             go: {
               version_contract: "1.26.11",
-              command: "go test ./... -count=1 -timeout=120s",
+              command: "go test ./... -count=1 -timeout=300s",
               result: "passed"
             },
             overall_result: "passed"

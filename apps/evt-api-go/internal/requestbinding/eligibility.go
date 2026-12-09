@@ -44,16 +44,17 @@ func Prepare(ctx context.Context, tx pgx.Tx, principal, request, employer string
 		return Result{}, err
 	}
 	var evidence struct {
-		ScanStatuses     []string `json:"scanStatuses"`
-		PendingScanCount int      `json:"pendingScanCount"`
-		EvidenceReady    bool     `json:"evidenceReady"`
-		Reason           string   `json:"reason"`
-		ManifestID       string   `json:"manifestId"`
-		ManifestDigest   string   `json:"manifestDigest"`
-		IssuerID         string   `json:"issuerId"`
-		EmployerID       string   `json:"employerId"`
-		ClaimType        string   `json:"claimType"`
-		ManualPolicy     string   `json:"manualPolicy"`
+		RequiredAuthorizationID string   `json:"requiredAuthorizationId"`
+		ScanStatuses            []string `json:"scanStatuses"`
+		PendingScanCount        int      `json:"pendingScanCount"`
+		EvidenceReady           bool     `json:"evidenceReady"`
+		Reason                  string   `json:"reason"`
+		ManifestID              string   `json:"manifestId"`
+		ManifestDigest          string   `json:"manifestDigest"`
+		IssuerID                string   `json:"issuerId"`
+		EmployerID              string   `json:"employerId"`
+		ClaimType               string   `json:"claimType"`
+		ManualPolicy            string   `json:"manualPolicy"`
 	}
 	if err := json.Unmarshal(raw, &evidence); err != nil {
 		return Result{}, err
@@ -74,6 +75,12 @@ func Prepare(ctx context.Context, tx pgx.Tx, principal, request, employer string
 	snapshot, err := source(ctx, tx)
 	if err != nil {
 		return result, err
+	}
+	if evidence.RequiredAuthorizationID != "" {
+		snapshot, err = authority.SelectAuthorization(snapshot, evidence.RequiredAuthorizationID)
+		if err != nil {
+			return result, err
+		}
 	}
 	resolver, err := authority.NewSnapshotAuthorityResolver(snapshot)
 	if err != nil {

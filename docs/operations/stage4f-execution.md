@@ -490,3 +490,137 @@ the client suite passes 59 tests and Expo TypeScript reports zero diagnostics.
 See `docs/validation/stage4f/auth-diagnostic-privacy.json`. Reload existing clients
 after deployment before the next genuine sign-in; no live tokens were collected
 or printed, and no third-party compromise or global session rotation is inferred.
+
+### Mac-controlled holder operations
+
+`interoperability/stage4f/mac-holder.swift` is a local operational broker for the
+existing Stage 4E encrypted vault and Stage 4F holder CLI. It is not a new
+presentation protocol or a hosted service. Install its compiled executable and a
+restricted, hash-pinned runtime manifest beneath the holder's private recovery
+folder. Keep the holder data separate from browser authentication, issuer keys,
+original evidence and verifier inputs.
+
+The broker stores a random vault passphrase in a dedicated macOS Keychain item
+with executable-specific access. It delivers the passphrase over stdin to the
+existing CLI in a pinned Node 20 container with networking disabled, a read-only
+root, an unprivileged user, bounded memory/CPU and a 45-second command timeout.
+Only the curated runtime and holder data are mounted. There is no secret export
+command. The non-secret `selftest` exercises Keychain storage/retrieval and
+isolated stdin delivery before genuine key creation. `init` refuses existing
+outputs or a duplicate Keychain item; failures require reconciliation, not
+automatic regeneration.
+
+Before `proof`, the holder must personally confirm the actual claim and public
+key fingerprint. The protected manifest records that confirmation and the exact
+public JWK digest. A proof also requires the expected issuer, a well-formed fresh
+challenge and a current timestamp. Binding uses the actual requestor's
+application session through the existing challenge/binding endpoints. Operator
+access does not substitute for a requestor session. Each later presentation
+still requires the existing authenticated disclosure preview and matching
+context-specific consent receipt.
+
+This is software-key custody: retain both the encrypted vault and access to its
+Keychain passphrase. Hardware non-exportability, universal cross-device recovery
+and total-host-loss recovery are not established. The broker uses the existing
+macOS Keychain ACL APIs, which carry deprecation warnings; support is bounded to
+the tested Mac configuration. Do not copy the vault, Keychain data, credentials,
+genuine artifacts, consent receipts or local configuration into Git. Never
+mount the holder vault or Keychain access in an independent verifier environment.
+
+### Selected genuine issuer authority
+
+Migration `000027_portable_authority_selection.sql` binds portable preparation,
+readiness and persistence to the authorization explicitly selected by the
+existing publication configuration. No configuration or authority is activated
+by the migration. Missing configuration is unavailable; a missing or inactive
+selected authorization cannot fall back to a historical grant for the same
+organization. Selection comes from trusted database configuration, never a
+request field.
+
+The complete locked authority snapshot is validated before narrowing its
+entries. The existing resolver and evaluator then determine authority; this
+adds no policy engine. The original recording boundary is retained. Signing and
+its post-signing check use the same selected source, while the SQL commit guard
+independently requires the selected authorization's grant identity. Readiness
+uses the same selection. Renamed implementations and the configuration helper
+remain owner-only, including under hostile default function privileges.
+
+Deploy the application selection code and migration together before genuine
+scope activation or issuance. Pre-migration compatibility fixtures retain their
+historical behavior; they are not evidence that genuine issuance may bypass the
+new selected-authority requirement. Public projection, source authorization,
+reviewer adjudication and holder consent remain separate gates.
+
+## Transactional lifecycle persistence checkpoint
+
+Migration `000028_portable_lifecycle.sql`, after `000027`, adds an immutable
+credential ID/digest registry and separate lifecycle receipts. It backfills only
+registry metadata and registers future original receipts through a trigger.
+The original one-credential-per-request constraint, original signed artifact,
+request status and human review records remain intact. The status allocation FK
+references the shared registry; source-specific immutable guards still require
+the exact request, credential and signed status reference.
+
+The internal `IssuanceEngine.ApplyLifecycle` backend has no HTTP route or runtime
+role grant. A trusted operator must first reconcile the actual executed technical
+mandate and holder consent and install a bounded, one-operation lifecycle grant.
+The grant binds the operation UUID, immediate parent, action, technical actor,
+selected authorization and exact claim/manifest digests. A nonempty reference is
+not itself evidence of attributable consent. No genuine grant is installed by
+the migration or synthetic fixtures, and no automatic renewal is introduced.
+
+Preparation locks the selected publication configuration, status cohort and the
+existing root case/evidence context. It resolves the original immutable review
+timestamps, checks the dedicated technical grant, and allocates a new,
+non-recycled status index. The backend reuses `RenewLocked`, the registered
+current signer and the existing complete authority resolver. It verifies the
+actual signer output and rechecks current authority and expiry after signing.
+Commit independently rechecks the grant, selected authority identity/recording
+boundary, unchanged facts/holder binding, lineage, validity bounds and reserved
+status index. It persists the exact artifact and status allocation atomically.
+It does not claim that original role facts were reviewed again.
+
+The same complete operation identity returns the committed bytes without signing
+again. A changed identity is rejected; competing operations cannot fork one
+parent. A COMMIT error returns no credential and requires reconciliation using
+the retained operation UUID. `ReconcileLifecycle` retrieves exact committed bytes
+even after grant expiry or revocation; retrieval establishes no current validity.
+Do not recover an ambiguous outcome by choosing a fresh operation UUID.
+
+For the dedicated acceptance exercise, `SUPERSEDE` applies to a derived
+credential: successor insertion and predecessor revocation occur in one
+transaction, preserving the primary attestation and valid successor. Direct
+root supersession is refused. Explicit root withdrawal revokes all derived
+artifacts; explicit derived-lineage withdrawal revokes its descendants without
+revoking the primary. Reinstatement remains unavailable. The existing publisher
+includes every committed lifecycle slot and refuses incomplete sources. Missing
+root or child status allocations resolve as unknown, rather than good standing.
+
+The production review-only hold is separate from engineering integration. On
+December 9 UTC the existing case-specific issuance grant was withdrawn for a
+technical readiness hold; independent evidence-review access was verified intact.
+An issuance grant may be replaced within the existing executed mandate only
+after the actual engineering and legitimacy/readiness checks pass. No new owner
+confirmation, review decision or genuine credential was created by this hold.
+Private case references and the attributed hold receipt remain in the existing
+protected Stage 4F directory.
+
+Live signer inspection on December 9 UTC confirmed `issuer-prod-2026-12` selected
+by the healthy production API through a read-only mount. Its registration ends
+January 5, 2027 at 15:10:59.940584 UTC, with the existing 86,400-second claim cap.
+The older October registration ends December 10 at 00:00 UTC and is retained,
+unrevoked, for historical material. Its expiry does not require Tara to accelerate
+adjudication or enable genuine issuance. Future rotation remains a separate
+technical continuity operation before the active registration ends.
+
+The local regression includes actual lost-COMMIT-response injection, renewal
+after both parent credential and prior signing registration expiry, independent
+signing keys, retry/race/rollback checks, source immutability, hostile default
+ACLs, and incomplete-status rejection. Holder-proof fixtures use the issuer
+challenge's database time instead of the host clock. The complete Go package
+timeout in CI is now a bounded 300 seconds to accommodate the additional
+database security scenarios; assertions and security checks are unchanged.
+
+This checkpoint is engineering evidence. Production migration application,
+genuine lifecycle execution, actual independent adjudication, holder retention
+and verifier interactions remain distinct acceptance requirements.

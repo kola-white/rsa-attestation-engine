@@ -1,0 +1,53 @@
+{
+  "scope": "LOCAL engineering validation; migrations 000027/000028 not applied to production; no genuine lifecycle operation or acceptance demonstrated",
+  "UTC": "2026-12-09T03:50:34.526843+00:00",
+  "go": "1.26.11",
+  "PostgreSQL": "16; disposable bounded local container, 2 CPUs, 768 MiB memory, loopback-only published port",
+  "full_Go_tests_subtests": 689,
+  "full_Go_package_timeout_seconds": 300,
+  "affected_PostgreSQL_race_tests_subtests": 64,
+  "repeated_expired_parent_rotated_key_race_runs": 2,
+  "failed": 0,
+  "skipped": 0,
+  "vet": "PASS: internal/db, internal/httpapi, internal/evidencecredential",
+  "additional_unit_race": "PASS: internal/evidencecredential, internal/authority, internal/credential/sdjwtvc; requestbinding compiled without standalone tests",
+  "accepted_engineering_checks": [
+    "Existing original receipt/request fingerprints preserved across renewal and dedicated supersession",
+    "Registry backfill and future-original trigger both exercised",
+    "Actual original immutable review timing retained; no fresh adjudication inferred",
+    "Expired parent credential and expired previous signing registration renew under a distinct currently eligible signing key",
+    "Single-operation mandate binds actor/action/parent/selected authorization/claim and manifest digests",
+    "Actual signer output verified before receipt persistence",
+    "Exact-byte idempotency persists across grant revocation; altered operation identity denied",
+    "Concurrent same-operation retries sign once; competing parent operations cannot fork",
+    "Real PostgreSQL COMMIT executes, proxy drops acknowledgement, backend returns no artifact and requires reconciliation; exact receipt recovered without resigning",
+    "Final-write failure rolls back successor, allocation and predecessor revocation together",
+    "Dedicated derived supersession preserves primary and successor; root withdrawal revokes entire derived lineage; derived withdrawal does not revoke primary",
+    "Reinstatement denied",
+    "Expired/revoked grant, wrong identity, missing selected authority, changed claim, infected evidence, revoked parent/key, malformed signer output and counter rollback denied",
+    "Runtime gains no lifecycle/table/private-helper privileges under hostile default ACLs",
+    "Missing root/derived status remains unknown and incomplete derived status prevents publication",
+    "Unsafe RLS source rejected"
+  ],
+  "execution_corrections": [
+    "Valid holder-proof fixtures previously used host time and intermittently became future-dated relative to the Docker database; fixtures now use the issuer challenge database time, without relaxing production proof validation. Observed variable host/container clock offsets.",
+    "A preliminary full-suite run hit the prior 120-second package limit; CI and final full validation now use a bounded 300-second limit.",
+    "A one-second synthetic original-credential lifetime could expire during original issuance under load; final fixture uses five seconds and waits for actual database-clock expiry of the credential and prior key, then passes twice independently.",
+    "The disposable test harness now waits for the final TCP PostgreSQL server rather than the bootstrap Unix-socket server."
+  ],
+  "limitations": [
+    "Synthetic local engineering material only",
+    "No production lifecycle grant, renewed credential, supersession or public trust activation performed",
+    "Actual independent adjudication, production integration, holder retention, verifier interactions and lifecycle acceptance remain separate requirements",
+    "Production case-specific issuance hold and live signer inspection are recorded separately in the protected Stage 4F records"
+  ],
+  "source_sha256": {
+    "apps/evt-api-go/internal/db/evidence_issuance.go": "47bc93b4198b13220a3d35613cf6429aa3716f71ba034c8ecbd410e768d7b718",
+    "apps/evt-api-go/internal/db/portable_lifecycle.go": "f40defdd73bb9dd480cc31a24879609c530cbcb1bc704b48afc145c0bd52c053",
+    "apps/evt-api-go/internal/httpapi/portable_lifecycle_integration_test.go": "9d90891f2f0ee1c6cc713b933550f34b72a1a328d121a5b06846f0d7ffa93cc0",
+    "apps/evt-api-go/internal/httpapi/portable_lifecycle_persistence_integration_test.go": "f660fa5786e4db2763fa323c95b4d97ea7d592d22c373f7db3d73f5fa2340c99",
+    "apps/evt-api-go/internal/httpapi/portable_lifecycle_reconciliation_integration_test.go": "a85072aa18d5e5f9a3e9f237738093188254ecf375b44e6cebcc93ec57b83a19",
+    "apps/evt-api-go/migrations/000028_portable_lifecycle.sql": "8234598f6b83c26c0401bbe92a19f6c0a06c91514221c2658fefb180b7f5b527",
+    ".github/workflows/main.yml": "6bda9a71836890c56a9fbf43213425c004bf3970ebae48abb6326c959216c633"
+  }
+}

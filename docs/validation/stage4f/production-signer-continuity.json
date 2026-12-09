@@ -1,0 +1,17 @@
+{
+  "scope": "Read-only live production signer inspection; no signing or authority activation",
+  "checked_at": "2026-12-09T03:34:57.847387+00:00",
+  "active_kid": "issuer-prod-2026-12",
+  "active_registration_expires_at": "2027-01-05T15:10:59.940584+00:00",
+  "current_and_unrevoked": true,
+  "claim_lifetime_seconds": 86400,
+  "API_healthy": true,
+  "active_signer_read_only_mount": true,
+  "production_release": "c1ee1c0083f9e6d06c94bca48b807af525e14031",
+  "previous_kid": "issuer-prod-2026-10",
+  "previous_registration_expires_at": "2026-12-10T00:00:00+00:00",
+  "previous_registration_revoked": false,
+  "rotation_status": "Previously rotated; December key selected on live API. October key is retained and no longer selected.",
+  "automatic_renewal": false,
+  "independence": "Reviewer availability and adjudication do not control technical signing continuity; old-key expiry is not a deadline for genuine issuance."
+}
