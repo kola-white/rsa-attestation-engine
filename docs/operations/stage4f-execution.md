@@ -526,3 +526,27 @@ macOS Keychain ACL APIs, which carry deprecation warnings; support is bounded to
 the tested Mac configuration. Do not copy the vault, Keychain data, credentials,
 genuine artifacts, consent receipts or local configuration into Git. Never
 mount the holder vault or Keychain access in an independent verifier environment.
+
+### Selected genuine issuer authority
+
+Migration `000027_portable_authority_selection.sql` binds portable preparation,
+readiness and persistence to the authorization explicitly selected by the
+existing publication configuration. No configuration or authority is activated
+by the migration. Missing configuration is unavailable; a missing or inactive
+selected authorization cannot fall back to a historical grant for the same
+organization. Selection comes from trusted database configuration, never a
+request field.
+
+The complete locked authority snapshot is validated before narrowing its
+entries. The existing resolver and evaluator then determine authority; this
+adds no policy engine. The original recording boundary is retained. Signing and
+its post-signing check use the same selected source, while the SQL commit guard
+independently requires the selected authorization's grant identity. Readiness
+uses the same selection. Renamed implementations and the configuration helper
+remain owner-only, including under hostile default function privileges.
+
+Deploy the application selection code and migration together before genuine
+scope activation or issuance. Pre-migration compatibility fixtures retain their
+historical behavior; they are not evidence that genuine issuance may bypass the
+new selected-authority requirement. Public projection, source authorization,
+reviewer adjudication and holder consent remain separate gates.

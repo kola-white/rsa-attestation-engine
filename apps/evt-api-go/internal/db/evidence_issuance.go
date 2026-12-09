@@ -169,12 +169,13 @@ func (e *IssuanceEngine) Issue(ctx context.Context, principal, request, employer
 			return err
 		}
 		var wire struct {
-			Context            ec.Commitment
-			Snapshot, Manifest string
-			Now, ExpiresAt     time.Time
-			Key                wireKey
-			HolderJWK          map[string]any
-			Status             *ec.CredentialStatus
+			RequiredAuthorizationID string
+			Context                 ec.Commitment
+			Snapshot, Manifest      string
+			Now, ExpiresAt          time.Time
+			Key                     wireKey
+			HolderJWK               map[string]any
+			Status                  *ec.CredentialStatus
 		}
 		if err := json.Unmarshal(raw, &wire); err != nil {
 			return err
@@ -186,6 +187,15 @@ func (e *IssuanceEngine) Issue(ctx context.Context, principal, request, employer
 		snapshot, err := LoadBoundedAuthoritySnapshot(ctx, tx)
 		if err != nil {
 			return err
+		}
+		// New portable schemas pin issuance to the same operator-selected genuine
+		// authorization as public trust projection. Historical grants cannot be a
+		// fallback when that selected authorization is absent or inactive.
+		if wire.RequiredAuthorizationID != "" {
+			snapshot, err = authority.SelectAuthorization(snapshot, wire.RequiredAuthorizationID)
+			if err != nil {
+				return ec.ErrIneligible
+			}
 		}
 		employment, err := employmentFromSnapshot(wire.Snapshot, wire.Context.EmployerID, wire.Context.SubjectID)
 		if err != nil {
