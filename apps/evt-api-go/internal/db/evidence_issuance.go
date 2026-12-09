@@ -255,40 +255,48 @@ func (e *IssuanceEngine) WithFacts(ctx context.Context, tokenDigest string, fn f
 		if err := pinIssuanceSchema(ctx, tx); err != nil {
 			return err
 		}
-		var raw []byte
-		if err := tx.QueryRow(ctx, `SELECT resolve_bound_credential($1)`, tokenDigest).Scan(&raw); err != nil {
-			return err
-		}
-		var wire struct {
-			ec.Facts
-			Key wireKey
-		}
-		if err := json.Unmarshal(raw, &wire); err != nil {
-			return err
-		}
-		key, err := parseBoundKey(wire.Key)
+		facts, err := resolveEvidenceFacts(ctx, tx, tokenDigest)
 		if err != nil {
 			return err
 		}
-		wire.Facts.Key = key
-		wire.Facts.Authority, err = LoadBoundedAuthoritySnapshot(ctx, tx)
-		if err != nil {
-			return err
-		}
-		actualEmployment, err := employmentFromSnapshot(wire.Snapshot, wire.Claims.Evidence.EmployerID, wire.Claims.Subject)
-		if err != nil {
-			return err
-		}
-		expected, _ := json.Marshal(actualEmployment)
-		actual, _ := json.Marshal(wire.Claims.Employment)
-		if string(actual) != string(expected) {
-			return errors.New("issued claim differs from canonical request snapshot")
-		}
-		if err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&wire.Facts.EvaluatedAt); err != nil {
-			return err
-		}
-		return fn(wire.Facts)
+		return fn(facts)
 	})
+}
+
+func resolveEvidenceFacts(ctx context.Context, tx pgx.Tx, tokenDigest string) (ec.Facts, error) {
+	var raw []byte
+	if err := tx.QueryRow(ctx, `SELECT resolve_bound_credential($1)`, tokenDigest).Scan(&raw); err != nil {
+		return ec.Facts{}, err
+	}
+	var wire struct {
+		ec.Facts
+		Key wireKey
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		return ec.Facts{}, err
+	}
+	key, err := parseBoundKey(wire.Key)
+	if err != nil {
+		return ec.Facts{}, err
+	}
+	wire.Facts.Key = key
+	wire.Facts.Authority, err = LoadBoundedAuthoritySnapshot(ctx, tx)
+	if err != nil {
+		return ec.Facts{}, err
+	}
+	actualEmployment, err := employmentFromSnapshot(wire.Snapshot, wire.Claims.Evidence.EmployerID, wire.Claims.Subject)
+	if err != nil {
+		return ec.Facts{}, err
+	}
+	expected, _ := json.Marshal(actualEmployment)
+	actual, _ := json.Marshal(wire.Claims.Employment)
+	if string(actual) != string(expected) {
+		return ec.Facts{}, errors.New("issued claim differs from canonical request snapshot")
+	}
+	if err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&wire.Facts.EvaluatedAt); err != nil {
+		return ec.Facts{}, err
+	}
+	return wire.Facts, nil
 }
 
 // OptionalAuthoritySource preserves pre-000019 deployments and missing authority
