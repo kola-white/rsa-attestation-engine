@@ -25,7 +25,7 @@
   },
   "keywords": [],
   "author": "Nicholas Whitehouse",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "type": "commonjs",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.930.0",

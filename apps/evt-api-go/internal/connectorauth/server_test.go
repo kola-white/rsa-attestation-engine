@@ -1,0 +1,235 @@
+package connectorauth
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"github.com/golang-jwt/jwt/v5"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectortest"
+)
+
+const account = "ff000000-0000-4000-8000-000000000001"
+
+type fixture struct {
+	server       *Server
+	tls          *httptest.Server
+	client       *http.Client
+	id, verifier string
+}
+
+func setup(t *testing.T) fixture {
+	t.Helper()
+	db := connectortest.Postgres(t)
+	state, e := cs.NewSQL(db.Runtime, bytes.Repeat([]byte{3}, 32), db.Epoch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ts := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(ts.Close)
+	s, e := New(Config{Origin: ts.URL, Resource: ts.URL + "/mcp", LoginURL: "https://cvera.invalid/login", Secret: bytes.Repeat([]byte{9}, 32), State: state,
+		BrowserAccount: func(r *http.Request) (string, error) {
+			if r.Header.Get("X-Synthetic-Test-Account") == account {
+				return account, nil
+			}
+			return "", cs.ErrNotFound
+		},
+		AccountActive: func(_ context.Context, s string) bool { return s == account }})
+	if e != nil {
+		t.Fatal(e)
+	}
+	mux := http.NewServeMux()
+	s.Register(mux)
+	ts.Config.Handler = mux
+	client := ts.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	client.Jar, _ = cookiejar.New(nil)
+	reg := []byte(`{"client_name":"Synthetic independent client","redirect_uris":["https://verifier.invalid/callback"],"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"token_endpoint_auth_method":"none"}`)
+	r, e := client.Post(ts.URL+prefix+"/register", "application/json", bytes.NewReader(reg))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer r.Body.Close()
+	var v map[string]any
+	if e = json.NewDecoder(r.Body).Decode(&v); e != nil || r.StatusCode != 201 {
+		t.Fatal("registration", r.StatusCode, v, e)
+	}
+	return fixture{s, ts, client, v["client_id"].(string), strings.Repeat("v", 43)}
+}
+func (f fixture) query() url.Values {
+	h := sha256.Sum256([]byte(f.verifier))
+	return url.Values{"client_id": {f.id}, "redirect_uri": {"https://verifier.invalid/callback"}, "response_type": {"code"}, "state": {strings.Repeat("s", 32)}, "scope": {VerifyScope + " " + TransactionScope + " offline_access"}, "resource": {f.server.cfg.Resource}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(h[:])}}
+}
+func (f fixture) authorize(t *testing.T, decision string) string {
+	t.Helper()
+	r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+f.query().Encode(), nil)
+	r.Header.Set("X-Synthetic-Test-Account", account)
+	resp, e := f.client.Do(r)
+	if e != nil {
+		t.Fatal(e)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal("authorize", resp.StatusCode, string(body))
+	}
+	value := func(name string) string {
+		m := regexp.MustCompile(`name="` + name + `" value="([A-Za-z0-9_-]+)"`).FindSubmatch(body)
+		if len(m) != 2 {
+			t.Fatal("missing consent field", name, string(body))
+		}
+		return string(m[1])
+	}
+	form := url.Values{"pending": {value("pending")}, "csrf": {value("csrf")}, "decision": {decision}}
+	r, _ = http.NewRequest("POST", f.tls.URL+prefix+"/authorize", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", f.tls.URL)
+	r.Header.Set("X-Synthetic-Test-Account", account)
+	resp, e = f.client.Do(r)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 302 && resp.StatusCode != 303 {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatal("explicit consent", resp.StatusCode, string(b))
+	}
+	u, e := url.Parse(resp.Header.Get("Location"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if u.Scheme != "https" || u.Host != "verifier.invalid" || u.Query().Get("state") != strings.Repeat("s", 32) {
+		t.Fatal("redirect/context changed", u)
+	}
+	if decision == "decline" {
+		if u.Query().Get("error") != "access_denied" || u.Query().Get("code") != "" {
+			t.Fatal("decline issued code", u)
+		}
+		return ""
+	}
+	if u.Query().Get("code") == "" {
+		t.Fatal("no code", u)
+	}
+	return u.Query().Get("code")
+}
+func (f fixture) exchange(t *testing.T, form url.Values) (int, map[string]any) {
+	t.Helper()
+	resp, e := f.client.PostForm(f.tls.URL+prefix+"/token", form)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer resp.Body.Close()
+	var v map[string]any
+	if e = json.NewDecoder(resp.Body).Decode(&v); e != nil {
+		t.Fatal(e)
+	}
+	return resp.StatusCode, v
+}
+func (f fixture) codeForm(code string) url.Values {
+	return url.Values{"client_id": {f.id}, "grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {f.verifier}, "redirect_uri": {"https://verifier.invalid/callback"}, "resource": {f.server.cfg.Resource}}
+}
+func TestOAuthExplicitConnectionPKCEAudienceRefreshAndRevocation(t *testing.T) {
+	f := setup(t)
+	code := f.authorize(t, "allow")
+	status, tokens := f.exchange(t, f.codeForm(code))
+	if status != 200 {
+		t.Fatal("code exchange", status, tokens)
+	}
+	access, ok := tokens["access_token"].(string)
+	if !ok || access == "" {
+		t.Fatal("no access token", tokens)
+	}
+	r, _ := http.NewRequest("POST", f.server.cfg.Resource, nil)
+	info, e := f.server.TokenVerifier(context.Background(), access, r)
+	if e != nil || info == nil || info.UserID == "" || info.UserID == account || !info.Expiration.After(time.Now()) || info.Expiration.After(time.Now().Add(61*time.Minute)) {
+		t.Fatal("bound token", info, e)
+	}
+	if _, e = f.server.TokenVerifier(context.Background(), "not-an-access-token", r); e == nil {
+		t.Fatal("foreign token accepted")
+	}
+	foreign, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"iss": f.tls.URL, "aud": f.server.cfg.Resource, "sub": account, "scope": VerifyScope, "exp": time.Now().Add(time.Hour).Unix()}).SignedString(f.server.cfg.Secret)
+	if _, e = f.server.TokenVerifier(context.Background(), foreign, r); e == nil {
+		t.Fatal("JWT passed through as OAuth resource token")
+	}
+	refresh, ok := tokens["refresh_token"].(string)
+	if !ok {
+		t.Fatal("no refresh token", tokens)
+	}
+	status, newTokens := f.exchange(t, url.Values{"client_id": {f.id}, "grant_type": {"refresh_token"}, "refresh_token": {refresh}, "resource": {f.server.cfg.Resource}})
+	if status != 200 {
+		t.Fatal("rotation", status, newTokens)
+	}
+	status, _ = f.exchange(t, url.Values{"client_id": {f.id}, "grant_type": {"refresh_token"}, "refresh_token": {refresh}, "resource": {f.server.cfg.Resource}})
+	if status == 200 {
+		t.Fatal("refresh reused")
+	}
+	newAccess, _ := newTokens["access_token"].(string)
+	if _, e = f.server.TokenVerifier(context.Background(), newAccess, r); e == nil {
+		t.Fatal("refresh reuse did not revoke grant")
+	}
+}
+func TestOAuthRejectsWrongResourcePKCEAndNoConsent(t *testing.T) {
+	f := setup(t)
+	for _, mutate := range []func(url.Values){func(q url.Values) { q.Set("resource", "https://other.invalid/mcp") }, func(q url.Values) { q.Add("resource", f.server.cfg.Resource) }, func(q url.Values) { q.Set("code_challenge_method", "plain") }, func(q url.Values) { q.Set("scope", "issuer:sign") }} {
+		q := f.query()
+		mutate(q)
+		r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+q.Encode(), nil)
+		r.Header.Set("X-Synthetic-Test-Account", account)
+		resp, e := f.client.Do(r)
+		if e != nil {
+			t.Fatal(e)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Fatal("unsafe authorization accepted", resp.StatusCode)
+		}
+	}
+	f.authorize(t, "decline")
+	code := f.authorize(t, "allow")
+	form := f.codeForm(code)
+	form.Set("resource", "https://other.invalid/mcp")
+	status, _ := f.exchange(t, form)
+	if status != 400 {
+		t.Fatal("wrong token resource", status)
+	}
+	form = f.codeForm(code)
+	form.Set("code_verifier", strings.Repeat("x", 43))
+	status, _ = f.exchange(t, form)
+	if status == 200 {
+		t.Fatal("wrong PKCE accepted")
+	}
+}
+func TestOAuthConcurrentAuthorizationCodeHasOneWinner(t *testing.T) {
+	f := setup(t)
+	code := f.authorize(t, "allow")
+	var winners atomic.Int32
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			status, _ := f.exchange(t, f.codeForm(code))
+			if status == 200 {
+				winners.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if winners.Load() != 1 {
+		t.Fatal("code consumers", winners.Load())
+	}
+}

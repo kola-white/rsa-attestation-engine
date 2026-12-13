@@ -60,6 +60,7 @@ jobs:
       - name: Run Go tests
         env:
           CVERA_AUTHORITY_TEST_DATABASE_URL: postgres://cvera_test:cvera_ci_test_only@127.0.0.1:5432/cvera_authority_test?sslmode=disable
+          CVERA_CONNECTOR_TEST_DATABASE_URL: postgres://cvera_test:cvera_ci_test_only@127.0.0.1:5432/cvera_authority_test?sslmode=disable
           GOTOOLCHAIN: local
         shell: bash
         working-directory: apps/evt-api-go
