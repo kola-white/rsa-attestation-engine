@@ -1,0 +1,34 @@
+{
+  "scope": "local internal signing primitive only; transactional backend and production activation are not implemented by this checkpoint",
+  "syntheticTestMaterial": true,
+  "genuineAuthorityDemonstrated": false,
+  "toolchain": "go1.26.11",
+  "racePackages": ["internal/evidencecredential", "internal/credential/sdjwtvc"],
+  "testsAndSubtestsPassed": 60,
+  "failed": 0,
+  "skipped": 0,
+  "vet": "PASS: internal/evidencecredential",
+  "keyRotation": "PASS: distinct registered synthetic keys; original expired artifact retains valid signature and invalid current temporal validity, while renewed artifact verifies under its new eligible key",
+  "preserved": [
+    "original signed artifact and immutable evidence/claim binding",
+    "actual original adjudication time across renewal and supersession, resolved from trusted review records",
+    "holder public key and status-list identity",
+    "existing issuance, authority and SD-JWT VC implementation"
+  ],
+  "denied": [
+    "revoked or disqualified parent, unknown status, invalid parent key",
+    "changed claim, evidence, subject, holder or status-list identity",
+    "reused parent status index, absent holder or status binding",
+    "missing/revoked current authority, invalid current key, backdating, reinstatement",
+    "missing or future original adjudication time"
+  ],
+  "limitations": [
+    "Trusted backend must resolve and lock actual committed parent facts and authorize the operation.",
+    "Atomic lifecycle persistence, index allocation, idempotent reconciliation and supersession/revocation are still pending.",
+    "This primitive alone is not an issuance endpoint or a committed lifecycle operation.",
+    "The optional signed cvera_lifecycle.original_adjudicated_at metadata records actual original review timing; renewal does not assert freshly reviewed facts or infer a role commencement date.",
+    "Review found the initial local primitive inferred original review timing from credential iat. Corrected before production integration: require trusted OriginalAdjudicatedAt and preserve it through lineage; two added adversarial cases pass.",
+    "Initial host execution used Go 1.27.1; the accepted checkpoint was separately revalidated with Go 1.26.11.",
+    "An initial Go 1.26.11 run was blocked by sandbox compiler-cache permissions, then passed after cache access approval."
+  ]
+}

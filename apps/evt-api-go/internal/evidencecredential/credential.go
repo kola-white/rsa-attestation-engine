@@ -61,6 +61,7 @@ type Claims struct {
 	CredentialFingerprint string                            `json:"credential_spki_sha256"`
 	Confirmation          *Confirmation                     `json:"cnf,omitempty"`
 	Status                *CredentialStatus                 `json:"status,omitempty"`
+	Lifecycle             *Lifecycle                        `json:"cvera_lifecycle,omitempty"`
 }
 
 // Optional only for compatibility with earlier unbound artifacts. Production
@@ -113,6 +114,9 @@ func (c Claims) valid() bool {
 			return false
 		}
 	}
+	if c.Lifecycle != nil && !c.Lifecycle.valid(c) {
+		return false
+	}
 	return c.Issuer == Issuer && c.VCT == VCT && c.ClaimType == credential.ClaimTypeEmploymentRole && c.PolicyID == Policy &&
 		c.Subject == e.SubjectID && c.Employment.EmployerID == e.EmployerID && e.EmployerID != "" && strings.TrimSpace(c.Employment.Title) != "" &&
 		e.CaseID != "" && e.RequestVersion >= 1 && e.ManualPolicy == ManualPolicy && e.AuthorityGrantID != "" && e.AuthorityPosition > 0 &&
@@ -144,6 +148,10 @@ type Prepared struct {
 // persist the exact compact artifact before committing and return it only after
 // commit succeeds. A failed commit must never publish the signed artifact.
 func IssueLocked(ctx context.Context, p Prepared, signer Signer) (Claims, string, error) {
+	return issueLocked(ctx, p, signer, nil)
+}
+
+func issueLocked(ctx context.Context, p Prepared, signer Signer, lifecycle *Lifecycle) (Claims, string, error) {
 	if signer == nil || !p.Key.valid(p.Now) || signer.KeyID() != p.Key.KID || Fingerprint(signer.PublicKey()) != p.Key.Fingerprint {
 		return Claims{}, "", ErrUnavailable
 	}
@@ -168,6 +176,7 @@ func IssueLocked(ctx context.Context, p Prepared, signer Signer) (Claims, string
 	now := p.Now.UTC().Truncate(time.Second)
 	end := p.ExpiresAt.UTC().Truncate(time.Second)
 	claims := Claims{RegisteredClaims: jwt.RegisteredClaims{Issuer: Issuer, Subject: p.Context.SubjectID, ID: uuid.NewString(), IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(end)}, VCT: VCT, ClaimType: credential.ClaimTypeEmploymentRole, Employment: p.Employment, Evidence: p.Context, PolicyID: Policy, CredentialFingerprint: p.Key.Fingerprint}
+	claims.Lifecycle = lifecycle
 	if p.HolderPublicKey != nil || p.Status != nil {
 		key := p.HolderPublicKey
 		if key == nil || key.N == nil || key.N.BitLen() < 3072 || key.E != 65537 || p.Status == nil {
@@ -203,6 +212,9 @@ type Facts struct {
 	KnownStatus, ClaimRevoked, BindingValid bool
 	Authority                               authority.AuthoritySnapshot
 	EvaluatedAt                             time.Time
+	// Resolved from the original immutable human review records for lifecycle
+	// operations. Never inferred from credential issuance or renewal time.
+	OriginalAdjudicatedAt time.Time
 }
 
 type Resolver interface {

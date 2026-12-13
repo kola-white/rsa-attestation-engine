@@ -45,7 +45,9 @@ func bindPortableHolder(t *testing.T, x issuedFixture) *rsa.PrivateKey {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"aud": ec.Issuer, "nonce": c.Nonce, "iat": time.Now().Unix()})
+	// Use the issuer challenge's database time. A small host/Docker clock offset
+	// must not turn a valid fixture into a future-dated proof at a second boundary.
+	proof := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"aud": ec.Issuer, "nonce": c.Nonce, "iat": c.ExpiresAt.Add(-5 * time.Minute).Unix()})
 	proof.Header["typ"] = "openid4vci-proof+jwt"
 	proof.Header["jwk"] = hp.JWK(&key.PublicKey)
 	raw, err := proof.SignedString(key)
@@ -75,7 +77,7 @@ func bindPortableHolderHTTP(t *testing.T, x issuedFixture, engine *gin.Engine) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"aud": ec.Issuer, "nonce": challenge.Nonce, "iat": time.Now().Unix()})
+	proof := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"aud": ec.Issuer, "nonce": challenge.Nonce, "iat": challenge.ExpiresAt.Add(-5 * time.Minute).Unix()})
 	proof.Header["typ"] = "openid4vci-proof+jwt"
 	proof.Header["jwk"] = hp.JWK(&key.PublicKey)
 	raw, err := proof.SignedString(key)
@@ -218,7 +220,7 @@ func TestHolderProofBoundaries(t *testing.T) {
 			}
 		})
 	}
-	proof := makeProof(jwt.MapClaims{"aud": ec.Issuer, "nonce": c.Nonce, "iat": time.Now().Unix()})
+	proof := makeProof(jwt.MapClaims{"aud": ec.Issuer, "nonce": c.Nonce, "iat": c.ExpiresAt.Add(-5 * time.Minute).Unix()})
 	var accepted atomic.Int32
 	var wg sync.WaitGroup
 	for n := 0; n < 4; n++ {

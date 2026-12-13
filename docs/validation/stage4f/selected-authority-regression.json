@@ -1,0 +1,31 @@
+{
+  "scope": "LOCAL checkpoint; not deployed, no genuine scope activated",
+  "go": "1.26.11",
+  "authority_credential_readiness_race_tests_subtests": 154,
+  "unit_skips": 0,
+  "PostgreSQL": "16 isolated bounded disposable local instance",
+  "database_tests_subtests": 13,
+  "database_skips": 0,
+  "vet": "PASS affected authority/credential/readiness/database/HTTP packages",
+  "results": [
+    "Current selected legitimate synthetic authorization usable",
+    "Missing publication configuration fails closed",
+    "Missing selected authorization cannot fall back to historical grant",
+    "Current selected revoked authority cannot fall back to active historical grant",
+    "Complete source validated before selection, including unselected records",
+    "Recording position and recorded-through boundary preserved",
+    "Readiness and signing use selected source",
+    "SQL commit rejects unselected grant identity",
+    "Runtime cannot execute private selection or renamed implementation helpers",
+    "Hostile default function privileges removed from all new routines"
+  ],
+  "limits": [
+    "Synthetic local evidence only",
+    "Migration 000027 not applied to production",
+    "Fresh genuine authority activation, human adjudication and transactional lifecycle persistence remain pending"
+  ],
+  "execution_corrections": [
+    "Initial local test invocation used an incorrect working directory and sandbox-denied build cache; no source or production data modified by those failures",
+    "A supplementary default-toolchain package run passed; final recorded race and database evidence uses pinned Go 1.26.11"
+  ]
+}
