@@ -96,6 +96,29 @@ introduced.
 
 ## Publisher dependency applicability
 
+### December 13 release-security correction
+
+The integrated PR #163 release failed closed on five additional standard-library
+advisories: GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and
+GO-2026-7052. The official Go vulnerability records identify Go 1.26.12 as the
+fixed release on the 1.26 branch. The latter two records also identify
+`golang.org/x/net` v0.64.0 as fixed. The release compiler and CI build/SBOM
+contracts are therefore pinned to 1.26.12, with x/net at v0.64.0.
+
+No advisory allowlist exception is added. The ten historical applicability
+dispositions below remain scoped as documented; patched binaries must still
+pass the existing API and publisher release-security gates. This correction
+does not enable the dormant publisher or any genuine issuance permission.
+
+Primary records (checked December 13, 2026):
+[7037](https://vuln.go.dev/ID/GO-2026-7037.json),
+[7039](https://vuln.go.dev/ID/GO-2026-7039.json),
+[7049](https://vuln.go.dev/ID/GO-2026-7049.json),
+[7051](https://vuln.go.dev/ID/GO-2026-7051.json),
+[7052](https://vuln.go.dev/ID/GO-2026-7052.json).
+
+### Historical scan and retained applicability dispositions
+
 The Go 1.26.11 Linux publisher binary was scanned with govulncheck 1.9.0.
 Its ten advisory IDs match the previously documented
 [MCP-01/API baseline](../validation/mcp01/integration-review.md); this is not a

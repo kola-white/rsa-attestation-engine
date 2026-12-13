@@ -54,7 +54,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
           cache-dependency-path: apps/evt-api-go/go.sum
 
       - name: Run Go tests
@@ -175,7 +175,7 @@ jobs:
           import json
           from pathlib import Path
           build = Path(".ci-evidence/go-release-build.txt").read_text()
-          if "go1.26.11" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
+          if "go1.26.12" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
               raise SystemExit("Unexpected release compiler or target")
           raw = Path(".ci-evidence/go-release-vuln.json").read_text()
           decoder = json.JSONDecoder()
@@ -188,7 +188,7 @@ jobs:
               if "config" in value:
                   binary_scan = value["config"].get("scan_mode") == "binary"
               if "SBOM" in value:
-                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.11"
+                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.12"
               if "finding" in value:
                   findings.add(value["finding"]["osv"])
           if not binary_scan or not binary_sbom:
@@ -212,7 +212,7 @@ jobs:
           from pathlib import Path
           root = Path("../../.ci-evidence")
           build = (root / "portable-publication-build.txt").read_text()
-          if "go1.26.11" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
+          if "go1.26.12" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
               raise SystemExit("Unexpected publisher toolchain/target")
           raw = (root / "portable-publication-vuln.json").read_text()
           decoder = json.JSONDecoder()
@@ -224,7 +224,7 @@ jobs:
               if "config" in value:
                   binary_scan = value["config"].get("scan_mode") == "binary"
               if "SBOM" in value:
-                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.11"
+                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.12"
               if "finding" in value:
                   findings.add(value["finding"]["osv"])
           # Existing applicability dispositions, rechecked for this publisher:
@@ -284,7 +284,7 @@ jobs:
               result: "passed"
             },
             go: {
-              version_contract: "1.26.11",
+              version_contract: "1.26.12",
               command: "go test ./... -count=1 -timeout=300s",
               result: "passed"
             },
