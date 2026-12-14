@@ -59,4 +59,87 @@ Dependency security scope is recorded in `docs/security/mcp03-oauth-dependencies
 Engineering gates remain incomplete. No genuine/publication/accessibility gate
 is satisfied by these synthetic tests.
 
+### Checkpoint 2 — shared presentation workflow and transport
+
+Implemented `internal/presentationaccess`: tenant-bound idempotent provisioning,
+signed four-minute requests, private holder selection against trusted credential
+facts, short-lived one-use transfer capabilities, consent-preview binding,
+reference-only submission and atomic terminal verification/receipts. Verification
+uses the existing holderpresentation/portabletrust engines. Authenticated trust
+high-water marks persist even when a presentation fails. Missing retained trust
+fails closed; ordinary requests do not initialize it.
+
+The final verification rechecks current trust/status after upload. Positive output
+follows the durable receipt/transaction commit. Concurrent/restarted calls and an
+uncertain successful commit reconcile the original point-in-time result, never
+assert new current validity. Raw presentations are deleted after terminal commit;
+authorized claims remain in a bounded encrypted private receipt. AI outcomes
+contain technical checks and references. An interaction receipt is not remote
+proof of human consent; the verifier reports `NOT_OBSERVABLE`.
+
+`internal/connectorapi` provides three official-SDK Streamable HTTP tools and
+equivalent ordinary HTTP operations over that same service. Resource-bound OAuth
+principal/scopes supply the tenant. Raw credentials, trust and caller-selected
+principals are excluded from tool inputs. Defaults bound transport messages to
+8 KiB, global admissions to 2/s with a 16-request burst, each active integration
+to 10 requests/minute with a 10-request burst, and the in-memory limiter map to
+1,024 entries. These are source pilot ceilings; useful sustained capacity and
+operating-cost acceptance still require measurement. Database bounds remain
+10,000 records/64 MiB by default, independently limited by disabled owner control.
+
+The optional holder-local MCP modes reuse the established private configuration,
+vault, native interaction receipt and genuine evaluator. Recipient, purpose, AI
+client and disclosure policy are bound into the signed request and visible in
+the native preview. The adapter converts the original engine's base64url ticket
+hashes into the native receipt's hexadecimal representation, then rechecks the
+view against a fresh original engine ticket before release. Existing modes and
+MCP-01's synthetic boundary are preserved. Normal MCP operations refuse missing
+holder state. This is not yet a complete self-service holder installation flow.
+
+Validation on December 13, 2026:
+
+- Full `go test -race ./... -count=1 -timeout=300s` passed with both integration
+  database variables pointing exclusively to the disposable loopback PG16
+  fixture. This includes existing HTTP/database integration and MCP-01 packages.
+- New persistent workflow tests passed for tenant/holder isolation, context
+  substitution, proof possession, concurrency/restart, uncertain commit,
+  mid-workflow revocation, status rollback, missing trust and genuine hold guards.
+- The existing JavaScript credential/request engine produced a native preview
+  accepted by the Go workflow, including Unicode recipient context.
+- Independent SDK TLS tests passed for tool discovery/structured outputs,
+  shared API behavior, scoped provisioning, forbidden raw inputs, authentication
+  metadata, origins, message bounds and free-use throttling.
+- OAuth tests additionally passed for CSRF, account changes, explicit revocation,
+  consent replay and rejection of JWT/JWKS/remote-request parameters.
+- Existing network-isolated Node 20 Stage 4F policy regression passed 20 cases,
+  54 matching evaluations, five local CLI checks and five publication projection
+  scenarios. Its evidence explicitly states no genuine authority demonstrated.
+- Five Node context/interaction-receipt tests, scoped Go vet and diff checks pass.
+
+### Remaining engineering and acceptance
+
+These modules are not mounted in the production application. Migration29 is
+source-only and disabled by default; no production data, permissions, config,
+deployment, trust material, credentials or review assignments were changed.
+
+Remaining engineering includes the existing-identity application bridge and
+private holder HTTP/UI onboarding/receipt flow; actual credential-facts binding;
+explicit state installation/recovery tooling; fixed-profile retrieval and
+recurring publication/freshness monitoring; privacy-safe operational accounting;
+load/soak/recovery validation; and complete distribution/policy/review materials.
+Production wiring must enforce the genuine foundation and issuance hold without
+granting issuer permissions. An OAuth connection cannot perform holder actions.
+
+A database restore must not silently restart replay/trust history: disable the
+connector, reconcile recovery epoch and protected trust/version floors and
+invalidate/reconcile affected grants before separately authorized reactivation.
+Ciphertext/revision tests do not prove detection of an entire database rollback
+under an unchanged epoch. This recovery procedure/tooling remains a connector
+release gate; it does not reopen accepted A1/A2.
+
+All nine AC-M3 gates remain open. Actual genuine foundation/coverage, human
+consent, independent external use, publisher/policy verification and platform
+approval/publication require their real evidence. No new owner licensing decision
+is pending: Apache-2.0 alignment is applied; third-party licenses are preserved.
+
 M-3 Accessibility → M-2 Adoption → M-1 Dependency → M-0 Monetization → M+.

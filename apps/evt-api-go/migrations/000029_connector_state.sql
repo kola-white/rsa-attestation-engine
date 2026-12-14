@@ -24,7 +24,7 @@ INSERT INTO public.connector_control(singleton,recovery_epoch)
  VALUES(true,replace(gen_random_uuid()::text,'-',''));
 
 CREATE TABLE public.connector_records(
- kind text NOT NULL CHECK(kind IN ('client','oauth_code','oauth_access','oauth_refresh','oauth_pkce','oauth_pending','transaction','presentation','receipt','trust','integration','usage')),
+ kind text NOT NULL CHECK(kind IN ('client','oauth_code','oauth_access','oauth_refresh','oauth_pkce','oauth_pending','transaction','holder_transfer','presentation','receipt','trust','integration','usage')),
  record_key text NOT NULL CHECK(length(record_key) BETWEEN 1 AND 256),
  subject text NOT NULL CHECK(length(subject)<=256),
  request_id text NOT NULL CHECK(length(request_id)<=256),
@@ -82,7 +82,7 @@ BEGIN
  SELECT octet_length(payload),payload_revision INTO old_bytes,old_revision FROM public.connector_records WHERE kind=p_kind AND record_key=p_key;
  IF p_revision IS DISTINCT FROM coalesce(old_revision,0) THEN
   RAISE EXCEPTION 'stale connector revision' USING ERRCODE='40001';END IF;
- IF old_revision IS NOT NULL AND p_kind IN ('oauth_code','oauth_access','oauth_refresh','oauth_pkce','oauth_pending','receipt') THEN
+ IF old_revision IS NOT NULL AND p_kind IN ('oauth_code','oauth_access','oauth_refresh','oauth_pkce','oauth_pending','holder_transfer','receipt') THEN
   RAISE EXCEPTION 'immutable connector record' USING ERRCODE='42501';END IF;
  IF old_bytes IS NULL AND (
   (p_kind='client' AND (SELECT count(*) FROM public.connector_records WHERE kind='client')>=512)

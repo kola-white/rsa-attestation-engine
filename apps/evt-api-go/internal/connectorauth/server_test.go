@@ -233,3 +233,108 @@ func TestOAuthConcurrentAuthorizationCodeHasOneWinner(t *testing.T) {
 		t.Fatal("code consumers", winners.Load())
 	}
 }
+
+func TestOAuthCSRFAccountBindingAndExplicitRevocation(t *testing.T) {
+	f := setup(t)
+	r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+f.query().Encode(), nil)
+	r.Header.Set("X-Synthetic-Test-Account", account)
+	resp, e := f.client.Do(r)
+	if e != nil {
+		t.Fatal(e)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal("pending request", resp.StatusCode)
+	}
+	value := func(name string) string {
+		v := regexp.MustCompile(`name="` + name + `" value="([A-Za-z0-9_-]+)"`).FindSubmatch(body)
+		if len(v) != 2 {
+			t.Fatal("consent field")
+		}
+		return string(v[1])
+	}
+	form := url.Values{"pending": {value("pending")}, "csrf": {value("csrf")}, "decision": {"allow"}}
+	post := func(origin, identity string, v url.Values) int {
+		r, _ := http.NewRequest("POST", f.tls.URL+prefix+"/authorize", strings.NewReader(v.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", origin)
+		r.Header.Set("X-Synthetic-Test-Account", identity)
+		resp, e := f.client.Do(r)
+		if e != nil {
+			t.Fatal(e)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if status := post("https://evil.invalid", account, form); status != 403 {
+		t.Fatal("foreign origin", status)
+	}
+	bad := url.Values{"pending": form["pending"], "csrf": {strings.Repeat("x", 43)}, "decision": {"allow"}}
+	if status := post(f.tls.URL, account, bad); status != 403 {
+		t.Fatal("CSRF accepted", status)
+	}
+	other := "ff000000-0000-4000-8000-000000000002"
+	f.server.cfg.BrowserAccount = func(r *http.Request) (string, error) { return r.Header.Get("X-Synthetic-Test-Account"), nil }
+	f.server.cfg.AccountActive = func(_ context.Context, a string) bool { return a == account || a == other }
+	if status := post(f.tls.URL, other, form); status != 403 {
+		t.Fatal("account changed after connection preview", status)
+	}
+	bad = url.Values{"pending": form["pending"], "csrf": form["csrf"], "decision": {"allow"}, "request_uri": {"https://evil.invalid/keys"}}
+	if status := post(f.tls.URL, account, bad); status != 403 {
+		t.Fatal("extra authorization parameters", status)
+	}
+	if status := post(f.tls.URL, account, form); status != 302 && status != 303 {
+		t.Fatal("safe pending authorization lost", status)
+	}
+	if status := post(f.tls.URL, account, form); status != 403 {
+		t.Fatal("connection consent replay", status)
+	}
+	code := f.authorize(t, "allow")
+	status, tokens := f.exchange(t, f.codeForm(code))
+	if status != 200 {
+		t.Fatal("exchange", status)
+	}
+	access := tokens["access_token"].(string)
+	resp, e = f.client.PostForm(f.tls.URL+prefix+"/revoke", url.Values{"client_id": {f.id}, "token": {access}, "token_type_hint": {"access_token"}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal("explicit revoke", resp.StatusCode)
+	}
+	resource, _ := http.NewRequest("POST", f.server.cfg.Resource, nil)
+	if _, e = f.server.TokenVerifier(context.Background(), access, resource); e == nil {
+		t.Fatal("revoked access token accepted")
+	}
+}
+
+func TestOAuthUnsupportedAssertionsCannotInstallKeysOrRemoteRequests(t *testing.T) {
+	f := setup(t)
+	for _, param := range []string{"request", "request_uri", "client_assertion", "jwks_uri"} {
+		q := f.query()
+		q.Set(param, "https://evil.invalid/keys")
+		r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+q.Encode(), nil)
+		r.Header.Set("X-Synthetic-Test-Account", account)
+		resp, e := f.client.Do(r)
+		if e != nil {
+			t.Fatal(e)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Fatal("unsupported authorization parameter", param, resp.StatusCode)
+		}
+	}
+	code := f.authorize(t, "allow")
+	form := f.codeForm(code)
+	form.Set("client_assertion", "untrusted-jwt")
+	form.Set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
+	if status, _ := f.exchange(t, form); status != 400 {
+		t.Fatal("assertion parameter accepted", status)
+	}
+	if status, _ := f.exchange(t, f.codeForm(code)); status != 200 {
+		t.Fatal("unsupported parameter consumed legitimate code", status)
+	}
+}

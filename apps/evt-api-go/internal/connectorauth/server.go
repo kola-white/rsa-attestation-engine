@@ -290,7 +290,7 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
-	if r.Header.Get("Origin") != s.cfg.Origin || r.ParseForm() != nil {
+	if r.Header.Get("Origin") != s.cfg.Origin || r.URL.RawQuery != "" || r.ParseForm() != nil || !only(r.PostForm, "pending", "csrf", "decision") {
 		fail(w, 403, "access_denied")
 		return
 	}
