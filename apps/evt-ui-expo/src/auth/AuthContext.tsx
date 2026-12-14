@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { queueMCPReturn, consumeMCPReturn } from "./mcpReturn";
 import {
   AuthContextValue,
   AuthStatus,
@@ -68,9 +69,29 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isLoggingOutRef = useRef(false);
+  const browserSessionConfirmedRef = useRef(false);
 
   const [sessionExpiredReason, setSessionExpiredReason] =
     useState<SessionExpiredReason | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    try {
+      if (queueMCPReturn(window.location.search, window.sessionStorage)) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("return_to");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      }
+    } catch { /* Existing login remains available when browser storage is blocked. */ }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || status !== "authenticated" || !browserSessionConfirmedRef.current) return;
+    try {
+      const target = consumeMCPReturn(window.sessionStorage);
+      if (target) window.location.assign(target);
+    } catch { /* No navigation on unavailable storage; never use an untrusted fallback. */ }
+  }, [status]);
 
   const hydrateWebKratosSession = useCallback(async (): Promise<boolean> => {
     if (Platform.OS !== "web") return false;
@@ -120,6 +141,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
       setAccessToken(tokens.access_token);
       setUser(tokens.user);
       setSessionExpiredReason(null);
+      browserSessionConfirmedRef.current = true;
       setStatus("authenticated");
 
       return true;

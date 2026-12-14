@@ -44,6 +44,8 @@ type Store interface {
 	Invalidate(context.Context, string, string) error
 	Delete(context.Context, string, string) error
 	RevokeRequest(context.Context, string) error
+	Connections(context.Context, string) ([]Record, error)
+	Disconnect(context.Context, string, string) error
 	Begin(context.Context) (context.Context, error)
 	Commit(context.Context) error
 	Rollback(context.Context) error
@@ -74,6 +76,7 @@ func NewSQL(db *sql.DB, key []byte, epoch string) (*SQLStore, error) {
 }
 
 type querier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
@@ -83,6 +86,32 @@ func (s *SQLStore) query(ctx context.Context) querier {
 		return tx
 	}
 	return s.db
+}
+
+// QueryRowContext lets the existing identity bridge reuse the reserved state
+// transaction. Only constant, parameterized account lookups use this boundary.
+// Taking another pool connection while holding the writer lock can otherwise
+// starve a four-connection pool behind concurrent waiting writers.
+func (s *SQLStore) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return s.query(ctx).QueryRowContext(ctx, query, args...)
+}
+
+// Ready uses the same transaction when supplied, so owner readiness withdrawal
+// and a final acceptance serialize through the protected control-row lock.
+func (s *SQLStore) Ready(ctx context.Context, mode string) bool {
+	if mode != "SYNTHETIC" && mode != "GENUINE" {
+		return false
+	}
+	var ready bool
+	return s.query(ctx).QueryRowContext(ctx, `SELECT public.connector_state_ready($1,$2)`, s.epoch, mode).Scan(&ready) == nil && ready
+}
+
+func (s *SQLStore) Prune(ctx context.Context) (int64, error) {
+	var count int64
+	if s.query(ctx).QueryRowContext(ctx, `SELECT public.connector_state_prune($1)`, s.epoch).Scan(&count) != nil {
+		return 0, ErrUnavailable
+	}
+	return count, nil
 }
 func (s *SQLStore) aad(r Record) []byte {
 	return []byte("cvera.mcp03.state.v1\x00" + s.epoch + "\x00" + r.Kind + "\x00" + r.Key + "\x00" + r.Subject + "\x00" + r.RequestID + "\x00" + r.Expires.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano) + "\x00" + strconv.FormatInt(r.Revision, 10))
@@ -102,18 +131,61 @@ func (s *SQLStore) Get(ctx context.Context, kind, key string) (Record, error) {
 	if err != nil {
 		return r, ErrUnavailable
 	}
+	r.Kind = kind
+	r.Key = key
+	return s.open(r, sealed)
+}
+func (s *SQLStore) open(r Record, sealed []byte) (Record, error) {
 	if len(sealed) < s.aead.NonceSize()+s.aead.Overhead() || len(sealed) > 3<<20 {
 		return r, ErrUnavailable
 	}
-	r.Kind = kind
-	r.Key = key
-	r.Value, err = s.aead.Open(nil, sealed[:s.aead.NonceSize()], sealed[s.aead.NonceSize():], s.aad(r))
+	value, err := s.aead.Open(nil, sealed[:s.aead.NonceSize()], sealed[s.aead.NonceSize():], s.aad(r))
 	if err != nil {
 		return Record{}, ErrUnavailable
 	}
-	r.Kind = kind
-	r.Key = key
+	r.Value = value
 	return r, nil
+}
+func (s *SQLStore) Connections(ctx context.Context, account string) ([]Record, error) {
+	if !identifier.MatchString(account) {
+		return nil, ErrUnavailable
+	}
+	rows, e := s.query(ctx).QueryContext(ctx, `SELECT record_key,subject,request_id,expires_at,active,payload,payload_revision FROM public.connector_state_connections($1,$2)`, s.epoch, account)
+	if e != nil {
+		return nil, ErrUnavailable
+	}
+	defer rows.Close()
+	out := make([]Record, 0, 8)
+	for rows.Next() {
+		var r Record
+		var sealed []byte
+		r.Kind = "integration"
+		if rows.Scan(&r.Key, &r.Subject, &r.RequestID, &r.Expires, &r.Active, &sealed, &r.Revision) != nil || r.Subject != account || len(out) >= 8 {
+			return nil, ErrUnavailable
+		}
+		r, e = s.open(r, sealed)
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, r)
+	}
+	if rows.Err() != nil {
+		return nil, ErrUnavailable
+	}
+	return out, nil
+}
+func (s *SQLStore) Disconnect(ctx context.Context, tenant, account string) error {
+	if !identifier.MatchString(tenant) || !identifier.MatchString(account) {
+		return ErrUnavailable
+	}
+	var changed bool
+	if s.query(ctx).QueryRowContext(ctx, `SELECT public.connector_state_disconnect($1,$2,$3)`, s.epoch, tenant, account).Scan(&changed) != nil {
+		return ErrUnavailable
+	}
+	if !changed {
+		return ErrNotFound
+	}
+	return nil
 }
 func (s *SQLStore) Put(ctx context.Context, r Record) error {
 	if !valid(r.Kind, r.Key) || len(r.Value) == 0 || len(r.Value) > 2<<20 || (r.Subject != "" && !identifier.MatchString(r.Subject)) || (r.RequestID != "" && !identifier.MatchString(r.RequestID)) || r.Expires.IsZero() || r.Revision < 0 || r.Revision >= 1<<53 {

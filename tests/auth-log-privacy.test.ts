@@ -46,6 +46,11 @@ function harness(platform: "ios" | "web", mode = "success") {
     if(name==="expo-secure-store") return native;
     if(name==="./types") return types.exports;
     if(name==="./kratosTypes") return kratosTypes.exports;
+    if(name==="./mcpReturn") {
+      const helper={exports:{}};
+      new Function("module","exports",compile(readFileSync("apps/evt-ui-expo/src/auth/mcpReturn.ts","utf8")))(helper,helper.exports);
+      return helper.exports;
+    }
     throw Error("Unexpected provider dependency");
   },module,module.exports,fetcher,localStorage,{location:{pathname:"/"}},new Proxy({}, {get:()=> (...args:unknown[])=>logs.push(args)}));
   const value = module.exports.AuthProvider({children:null}).props.value;

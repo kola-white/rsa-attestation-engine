@@ -41,6 +41,7 @@ var (
 	ErrConflict        = errors.New("OPERATION_CONFLICT")
 	ErrBusy            = errors.New("BUSY: reconcile earlier calls before retrying")
 	ErrFoundation      = errors.New("GENUINE_FOUNDATION_NOT_READY")
+	ErrAccess          = errors.New("ACTIVE_CONNECTION_REQUIRED")
 	refPattern         = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 	digestPattern      = regexp.MustCompile(`^[a-f0-9]{64}$`)
 	idempotencyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
@@ -62,6 +63,7 @@ type Config struct {
 	Recipient                             func(context.Context, string) (Recipient, error)
 	Credential                            func(context.Context, string, string) (Selection, error)
 	GenuineReady                          func(context.Context) bool
+	Authorize                             func(context.Context, string) bool
 	Now                                   func() time.Time // Synthetic test seam only; genuine time cannot be configured.
 }
 type Service struct {
@@ -154,6 +156,18 @@ func (s *Service) ready(ctx context.Context) error {
 	now := s.cfg.Now()
 	if now.Before(s.cfg.SignerFrom) || !now.Before(s.cfg.SignerUntil) {
 		return ErrFoundation
+	}
+	return nil
+}
+func (s *Service) authorized(ctx context.Context, tenant string) error {
+	if s.cfg.Authorize == nil {
+		if s.cfg.Mode == Synthetic {
+			return nil
+		}
+		return ErrAccess
+	}
+	if !s.cfg.Authorize(ctx, tenant) {
+		return ErrAccess
 	}
 	return nil
 }
@@ -256,6 +270,12 @@ func (s *Service) Create(ctx context.Context, tenant, idempotency, purpose strin
 		return Created{}, ErrState
 	}
 	defer s.cfg.State.Rollback(tx)
+	if e = s.ready(tx); e != nil {
+		return Created{}, e
+	}
+	if e = s.authorized(tx, tenant); e != nil {
+		return Created{}, e
+	}
 	ref := s.transactionRef(tenant, idempotency)
 	input := digest(purpose)
 	r, e := s.cfg.State.Get(tx, "transaction", ref)
@@ -272,7 +292,7 @@ func (s *Service) Create(ctx context.Context, tenant, idempotency, purpose strin
 	if !errors.Is(e, cs.ErrNotFound) {
 		return Created{}, ErrState
 	}
-	who, e := s.cfg.Recipient(ctx, tenant)
+	who, e := s.cfg.Recipient(tx, tenant)
 	if e != nil || who.Account == "" || who.Label == "" || len(who.Label) > 256 || who.AIClient == "" || len(who.AIClient) > 256 {
 		return Created{}, ErrUnavailable
 	}
@@ -294,7 +314,15 @@ func (s *Service) created(t Transaction) Created {
 	return Created{Contract: Contract, TransactionRef: t.Context.TransactionRef, HolderURL: strings.TrimRight(s.cfg.Portal, "/") + "/mcp03/holder#" + t.Context.TransactionRef, Expires: t.Context.Expires, Status: t.Stage, PresentationRef: t.PresentationRef}
 }
 func (s *Service) Status(ctx context.Context, tenant, ref string) (Created, error) {
-	_, t, e := s.load(ctx, tenant, ref)
+	tx, e := s.cfg.State.Begin(ctx)
+	if e != nil {
+		return Created{}, ErrState
+	}
+	defer s.cfg.State.Rollback(tx)
+	if e = s.authorized(tx, tenant); e != nil {
+		return Created{}, e
+	}
+	_, t, e := s.load(tx, tenant, ref)
 	if e != nil {
 		return Created{}, e
 	}

@@ -72,6 +72,9 @@ func (s *Service) Select(ctx context.Context, holder, ref, credentialDigest stri
 		return Handoff{}, ErrState
 	}
 	defer s.cfg.State.Rollback(tx)
+	if e = s.ready(tx); e != nil {
+		return Handoff{}, e
+	}
 	r, e := s.cfg.State.Get(tx, "transaction", ref)
 	var t Transaction
 	if e != nil || !r.Active || decode(r.Value, &t) != nil || r.Subject != t.Tenant || r.RequestID != ref || t.Context.TransactionRef != ref {
@@ -204,7 +207,7 @@ func (s *Service) retainTrust(ctx context.Context, r cs.Record, st *pt.State) er
 	}
 	return nil
 }
-func (s *Service) evaluate(t Transaction, raw, credential string, st *pt.State, material, status *pt.Artifact) hp.Result {
+func (s *Service) evaluate(t Transaction, raw, credential string, st *pt.State, material, status *pt.Artifact) (hp.Result, int64) {
 	in := s.cfg.Trust
 	in.Credential = credential
 	in.Policy.ExpectedSubject = t.ExpectedSubject
@@ -228,7 +231,7 @@ func (s *Service) evaluate(t Transaction, raw, credential string, st *pt.State, 
 	}
 	// The transaction row is the durable one-use ledger. This transient Store
 	// performs the original engine's nonce check within that serialized action.
-	return hp.VerifyWithEvaluator(h, hp.NewStore(), evaluate)
+	return hp.VerifyWithEvaluator(h, hp.NewStore(), evaluate), in.Policy.Now
 }
 func accepted(r hp.Result) bool {
 	return r.Overall == "ACCEPTED_SYNTHETIC_PRESENTATION" || r.Overall == "ACCEPTED_PRESENTATION"
@@ -259,6 +262,9 @@ func (s *Service) Submit(ctx context.Context, token string, u Upload) (Submitted
 		return Submitted{}, ErrState
 	}
 	defer s.cfg.State.Rollback(tx)
+	if e = s.ready(tx); e != nil {
+		return Submitted{}, e
+	}
 	g, e := s.cfg.State.Get(tx, "holder_transfer", digest(token))
 	var binding transfer
 	if e != nil || decode(g.Value, &binding) != nil || g.Subject != binding.Tenant || g.RequestID != binding.TransactionRef {
@@ -285,6 +291,9 @@ func (s *Service) Submit(ctx context.Context, token string, u Upload) (Submitted
 	if !g.Active || t.Stage != "HOLDER_SELECTED" || t.Context.Expires <= s.cfg.Now().Unix() {
 		return Submitted{}, ErrExpired
 	}
+	if recipient, e := s.cfg.Recipient(tx, t.Tenant); e != nil || recipient.Account != t.Account {
+		return Submitted{}, ErrConsent
+	}
 	if e = s.validatePreview(t, u, credential); e != nil {
 		return Submitted{}, e
 	}
@@ -292,7 +301,7 @@ func (s *Service) Submit(ctx context.Context, token string, u Upload) (Submitted
 	if e != nil {
 		return Submitted{}, e
 	}
-	result := s.evaluate(t, u.Presentation, credential, trust, material, status)
+	result, _ := s.evaluate(t, u.Presentation, credential, trust, material, status)
 	if e = s.retainTrust(tx, trustRecord, trust); e != nil {
 		return Submitted{}, e
 	}
@@ -350,6 +359,12 @@ func (s *Service) Verify(ctx context.Context, tenant, ref, presentationRef strin
 		return Outcome{}, ErrState
 	}
 	defer s.cfg.State.Rollback(tx)
+	if e = s.ready(tx); e != nil {
+		return Outcome{}, e
+	}
+	if e = s.authorized(tx, tenant); e != nil {
+		return Outcome{}, e
+	}
 	r, t, e := s.load(tx, tenant, ref)
 	if e != nil {
 		return Outcome{}, e
@@ -377,7 +392,7 @@ func (s *Service) Verify(ctx context.Context, tenant, ref, presentationRef strin
 	if e != nil {
 		return Outcome{}, e
 	}
-	result := s.evaluate(t, held.Presentation, held.Credential, trust, material, status)
+	result, evaluatedAt := s.evaluate(t, held.Presentation, held.Credential, trust, material, status)
 	if e = s.retainTrust(tx, trustRecord, trust); e != nil {
 		return Outcome{}, e
 	}
@@ -385,7 +400,7 @@ func (s *Service) Verify(ctx context.Context, tenant, ref, presentationRef strin
 	if e != nil {
 		return Outcome{}, e
 	}
-	out := Outcome{Contract: Contract, Synthetic: s.cfg.Mode == Synthetic, Execution: "PERFORMED", EvaluatedAt: s.cfg.Now().Unix(), PointInTime: true, Verification: result, ReceiptRef: receiptRef, ReceiptURL: strings.TrimRight(s.cfg.Portal, "/") + "/mcp03/receipt#" + receiptRef}
+	out := Outcome{Contract: Contract, Synthetic: s.cfg.Mode == Synthetic, Execution: "PERFORMED", EvaluatedAt: evaluatedAt, PointInTime: true, Verification: result, ReceiptRef: receiptRef, ReceiptURL: strings.TrimRight(s.cfg.Portal, "/") + "/mcp03/receipt#" + receiptRef}
 	var claims json.RawMessage
 	if accepted(result) {
 		claims, e = claimsFrom(held.Credential)

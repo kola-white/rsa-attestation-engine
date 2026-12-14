@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	cp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorprincipal"
 	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
 	ct "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectortest"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
@@ -30,6 +32,7 @@ type fixture struct {
 	c                                        Config
 	s                                        *Service
 	store                                    *cs.SQLStore
+	runtime                                  *sql.DB
 	holder                                   *rsa.PrivateKey
 	credential, subject, tenant, otherTenant string
 	status                                   func(int64, bool) *pt.Artifact
@@ -98,7 +101,7 @@ func setup(t *testing.T) *fixture {
 	}
 	var claims jwt.MapClaims
 	_ = json.Unmarshal(raw, &claims)
-	f := &fixture{store: store, holder: holder, subject: base.Policy.ExpectedSubject, tenant: hp.Hash("test-tenant"), otherTenant: hp.Hash("other-tenant"), now: time.Now().UTC().Truncate(time.Second)}
+	f := &fixture{store: store, runtime: db.Runtime, holder: holder, subject: base.Policy.ExpectedSubject, tenant: hp.Hash("test-tenant"), otherTenant: hp.Hash("other-tenant"), now: time.Now().UTC().Truncate(time.Second)}
 	now := f.now.Unix()
 	claims["iat"] = now
 	claims["nbf"] = now
@@ -440,5 +443,120 @@ process.stdout.write(JSON.stringify(enrichPreview(x.handoff,c,ticket)));
 	u.Receipt.PreviewSHA256 = digest(u.Preview)
 	if _, e = f.s.Submit(ctx, h.TransferToken, u); e != nil {
 		t.Fatal("authenticated JS preview rejected by Go", e)
+	}
+}
+
+func TestHolderDeclineAndPrivateReceiptDeletionPreserveReplayLedger(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, h, u := f.create(t, "idempotency_00007")
+	if _, e := f.s.HolderContext(ctx, "other-holder", c.TransactionRef); e == nil {
+		t.Fatal("foreign selected holder context")
+	}
+	if _, e := f.s.Decline(ctx, "other-holder", c.TransactionRef); e == nil {
+		t.Fatal("foreign holder declined")
+	}
+	sub, e := f.s.Submit(ctx, h.TransferToken, u)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if declined, e := f.s.Decline(ctx, f.subject, c.TransactionRef); e != nil || declined.Status != "DECLINED" {
+		t.Fatal("decline", declined, e)
+	}
+	if _, e = f.store.Get(ctx, "presentation", sub.PresentationRef); !errors.Is(e, cs.ErrNotFound) {
+		t.Fatal("declined proof retained")
+	}
+	if _, e = f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef); e == nil {
+		t.Fatal("declined proof accepted")
+	}
+	if _, e = f.s.Submit(ctx, h.TransferToken, u); e == nil {
+		t.Fatal("declined transfer rearmed")
+	}
+	c, h, u = f.create(t, "idempotency_00008")
+	sub, e = f.s.Submit(ctx, h.TransferToken, u)
+	if e != nil {
+		t.Fatal(e)
+	}
+	out, e := f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = f.s.DeletePrivateReceipt(ctx, "other-account", out.ReceiptRef); e == nil {
+		t.Fatal("foreign receipt deleted")
+	}
+	if e = f.s.DeletePrivateReceipt(ctx, "recipient-account", out.ReceiptRef); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.s.PrivateReceipt(ctx, "recipient-account", out.ReceiptRef); e == nil {
+		t.Fatal("private receipt not deleted")
+	}
+	reconciled, e := f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef)
+	if e != nil || reconciled.Execution != "RECONCILED" || reconciled.EvaluatedAt != out.EvaluatedAt {
+		t.Fatal("receipt deletion reset acceptance", reconciled, e)
+	}
+}
+
+func TestRecipientIdentityLookupUsesTheReservedTransaction(t *testing.T) {
+	f := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	// A single connection makes accidental additional connection acquisition
+	// deterministic; production retains its accepted four-connection limit.
+	f.runtime.SetMaxOpenConns(1)
+	previous := f.s.cfg.Recipient
+	f.s.cfg.Recipient = func(ctx context.Context, tenant string) (Recipient, error) {
+		var one int
+		if e := f.store.QueryRowContext(ctx, `SELECT 1`).Scan(&one); e != nil || one != 1 {
+			return Recipient{}, ErrState
+		}
+		return previous(ctx, tenant)
+	}
+	if _, e := f.s.Create(ctx, f.tenant, "idempotency_00009", Purpose); e != nil {
+		t.Fatal("transaction-aware identity lookup", e)
+	}
+}
+
+func TestFinalVerificationRechecksRequestLocalClientAuthority(t *testing.T) {
+	f := setup(t)
+	var allowed atomic.Bool
+	allowed.Store(true)
+	f.s.cfg.Authorize = cp.Check
+	ctx := cp.WithCheck(context.Background(), f.tenant, func(context.Context) bool { return allowed.Load() })
+	c, e := f.s.Create(ctx, f.tenant, "idempotency_00010", Purpose)
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, e := f.s.Select(context.Background(), f.subject, c.TransactionRef, digest(f.credential))
+	if e != nil {
+		t.Fatal(e)
+	}
+	sub, e := f.s.Submit(context.Background(), h.TransferToken, f.upload(t, h))
+	if e != nil {
+		t.Fatal(e)
+	}
+	allowed.Store(false)
+	if _, e = f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef); !errors.Is(e, ErrAccess) {
+		t.Fatal("queued authority not rechecked", e)
+	}
+	allowed.Store(true)
+	out, e := f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef)
+	if e != nil || !accepted(out.Verification) {
+		t.Fatal("authorized final result", out, e)
+	}
+	allowed.Store(false)
+	if _, e = f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef); !errors.Is(e, ErrAccess) {
+		t.Fatal("revoked client reconciled private result", e)
+	}
+	if _, e = f.s.PrivateReceipt(context.Background(), "recipient-account", out.ReceiptRef); e != nil {
+		t.Fatal("revocation removed recipient's authorized history", e)
+	}
+}
+
+func TestExpiredRequestSignerCannotPreventHolderWithdrawal(t *testing.T) {
+	f := setup(t)
+	c, _, _ := f.create(t, "idempotency_00011")
+	f.s.cfg.SignerUntil = f.c.Now().Add(-time.Second)
+	if out, e := f.s.Decline(context.Background(), f.subject, c.TransactionRef); e != nil || out.Status != "DECLINED" {
+		t.Fatal("signer expiry blocked withdrawal", out, e)
 	}
 }

@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Share a Cvera credential</title><link rel="stylesheet" href="/mcp03/assets/app.css"><script src="/mcp03/assets/app.js" defer></script></head>
+<body data-page="holder"><main><p>Cvera · Private holder channel</p><h1>Review the verification request</h1>
+<p><a href="{{.LoginURL}}" target="_blank" rel="noopener noreferrer">Sign in to your existing Cvera account</a>, then return to this page. Your account must hold an eligible issued credential. This page does not issue credentials or decide employment suitability.</p>
+<p id="message" role="status" aria-live="polite">Loading your request…</p><button id="reload" type="button">Reload request</button>
+<section id="context" hidden><dl><dt>Recipient account label</dt><dd id="recipient"></dd><dt>AI client callback</dt><dd id="client"></dd><dt>Purpose</dt><dd id="purpose"></dd><dt>Disclosure</dt><dd id="disclosure"></dd><dt>Request expires</dt><dd id="expires"></dd></dl>
+<p>Account labels are not verified employer identities. Choose the retained Cvera role credential you intend to share. The file stays in this browser; only its digest is sent when preparing the handoff.</p>
+<label>Retained credential file <input id="credential" type="file" accept=".sd-jwt,.jwt" /></label>
+<p>Preparing a handoff does not authorize disclosure. Inspect the full credential, recipient, AI client and disclosure in the existing Cvera native consent window before confirming. Keep private keys in your existing holder vault.</p>
+<button id="prepare" type="button" disabled>Prepare private handoff</button><button id="decline" type="button" disabled>Cancel this handoff</button>
+<p id="handoff-help" hidden>The private handoff file expires with this request. Open it with the approved Cvera holder integration using your existing retained credential, trusted policy and vault. Complete the native consent step and submit through the private transfer channel. Never paste the file, credential, proof or keys into an AI conversation. If the outcome is uncertain, preserve the original files and reconcile it before signing again.</p>
+</section></main></body></html>

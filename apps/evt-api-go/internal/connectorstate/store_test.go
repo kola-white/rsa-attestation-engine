@@ -156,3 +156,93 @@ func TestSQLStateIsolationAtomicityAndRecovery(t *testing.T) {
 		t.Fatal("source marker changed", e)
 	}
 }
+
+func TestOwnerReadinessWithdrawalSerializesWithAcceptance(t *testing.T) {
+	f := connectortest.Postgres(t)
+	s, e := NewSQL(f.Runtime, bytes.Repeat([]byte{7}, 32), f.Epoch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := context.Background()
+	if !s.Ready(ctx, "SYNTHETIC") || s.Ready(ctx, "GENUINE") {
+		t.Fatal("initial readiness")
+	}
+	if _, e = f.Runtime.Exec(`UPDATE public.connector_control SET mode='GENUINE',genuine_ready=true,readiness_ref='forbidden'`); e == nil {
+		t.Fatal("runtime granted readiness")
+	}
+	// Synthetic control test only; this string does not assert real acceptance.
+	if _, e = f.Admin.Exec(`UPDATE public.connector_control SET mode='GENUINE',genuine_ready=true,readiness_ref='synthetic-control-test-not-genuine-acceptance'`); e != nil {
+		t.Fatal(e)
+	}
+	tx, e := s.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Rollback(tx)
+	if !s.Ready(tx, "GENUINE") {
+		t.Fatal("owner-controlled readiness")
+	}
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		close(started)
+		_, e := f.Admin.Exec(`UPDATE public.connector_control SET genuine_ready=false`)
+		done <- e
+	}()
+	<-started
+	select {
+	case e := <-done:
+		t.Fatal("readiness withdrawal crossed active acceptance lock", e)
+	case <-time.After(80 * time.Millisecond):
+	}
+	if e = s.Commit(tx); e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case e := <-done:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("withdrawal remained blocked")
+	}
+	if s.Ready(ctx, "GENUINE") {
+		t.Fatal("withdrawn readiness remained active")
+	}
+}
+
+func TestExpiryPruningWhileDisabledCannotDeleteProtectedRecords(t *testing.T) {
+	f := connectortest.Postgres(t)
+	s, e := NewSQL(f.Runtime, bytes.Repeat([]byte{7}, 32), f.Epoch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := context.Background()
+	for _, key := range []string{"expired-copy", "retained-copy"} {
+		if e = s.Put(ctx, Record{Kind: "receipt", Key: key, Active: true, Expires: time.Now().Add(time.Hour), Value: []byte(`{"synthetic":true}`)}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e = f.Admin.Exec(`UPDATE public.connector_records SET expires_at=clock_timestamp()-interval '1 hour' WHERE record_key='expired-copy';UPDATE public.connector_control SET enabled=false`); e != nil {
+		t.Fatal(e)
+	}
+	wrong, e := NewSQL(f.Runtime, bytes.Repeat([]byte{7}, 32), "wrong-epoch-synthetic")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = wrong.Prune(ctx); e == nil {
+		t.Fatal("wrong epoch pruned")
+	}
+	n, e := s.Prune(ctx)
+	if e != nil || n != 1 {
+		t.Fatal("disabled expiry cleanup", n, e)
+	}
+	var count int
+	var marker string
+	if f.Admin.QueryRow(`SELECT count(*) FROM public.connector_records WHERE record_key='retained-copy'`).Scan(&count) != nil || count != 1 {
+		t.Fatal("unexpired copy deleted")
+	}
+	if f.Admin.QueryRow(`SELECT value FROM public.protected_synthetic_marker`).Scan(&marker) != nil || marker != "synthetic-not-human-adjudication" {
+		t.Fatal("protected record deleted")
+	}
+}

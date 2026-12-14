@@ -27,6 +27,31 @@ This is a scoped applicability finding, not a patched-v3 or zero-vulnerability
 claim. Reassess if client assertions, JWK fetching or OIDC/JWE are introduced.
 Actual release-binary scans and full regression evidence remain required.
 
+### Linked application checkpoint
+
+The later Linux/amd64 Go1.26.12 build links the application wiring. Its binary
+scan reports the seven IDs already dispositioned in the accepted baseline,
+plus GO-2026-6810–6813. Main-entry source analysis now also reports potential
+GO-2026-6810/6812/6813 paths through Fosite's default JWT client authentication
+fallback. The earlier package-only scan's zero-called result must not be used
+as a zero-called claim for the linked server.
+
+Cvera explicitly configures Fosite's public-client `none` strategy: it resolves
+only an existing public client and rejects Authorization, client secrets,
+assertions, JWKs and remote request objects. The default JWT client strategy is
+not selected by this configuration. HTTP token/revocation whitelists independently
+reject the same optional inputs before SDK dispatch, and registration cannot
+install an OpenID/JWKS client. Tests exercise this configured SDK strategy behind
+the HTTP whitelist as well as the public HTTP rejection paths. Authorization
+code, PKCE, opaque-token cryptography and refresh/revocation remain SDK functions.
+
+The optional fallback code remains linked and statically reported; no patched
+go-jose/v3 version or scan-clean binary is claimed. Adding client assertions,
+JWK clients or OIDC is excluded and requires a fresh dependency/security review.
+No vulnerability allowlist or existing release gate is relaxed. Raw linked
+binary and main-source scan streams are retained as implementation evidence;
+the final committed release and its disposition review remain release gates.
+
 Fosite's upstream generic cache dependency pins Ristretto v1.0.0, a retracted
 API-versioning tag. The suggested v0.2.0 replacement was tested and is API
 incompatible with Fosite's generic cache types; no forced replacement or local

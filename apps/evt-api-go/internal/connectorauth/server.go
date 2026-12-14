@@ -30,6 +30,8 @@ const TransactionScope = "cvera:transactions"
 const prefix = "/mcp03/oauth"
 const cookieName = "__Host-cvera-mcp-link"
 
+var ErrConnectionUnavailable = errors.New("CONNECTION_UNAVAILABLE")
+
 type Config struct {
 	Origin, Resource, LoginURL string
 	Secret                     []byte
@@ -65,8 +67,27 @@ func New(cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, store: &OAuthStore{cfg.State}, limit: rate.NewLimiter(4, 32), registrationLimit: rate.NewLimiter(rate.Every(time.Minute), 4)}
 	f := &fosite.Config{GlobalSecret: append([]byte(nil), cfg.Secret...), AccessTokenLifespan: time.Hour, AuthorizeCodeLifespan: 2 * time.Minute, RefreshTokenLifespan: 30 * 24 * time.Hour, EnforcePKCE: true, EnforcePKCEForPublicClients: true, EnablePKCEPlainChallengeMethod: false, MinParameterEntropy: 16, TokenEntropy: 32, RefreshTokenScopes: []string{"offline_access"}, ScopeStrategy: fosite.ExactScopeStrategy, AudienceMatchingStrategy: fosite.ExactAudienceMatchingStrategy, SendDebugMessagesToClients: false}
+	// Only the advertised public-client "none" method is installed. Do not
+	// dispatch to the SDK's optional JWT/JWK authentication strategy, even if a
+	// future caller were to omit the HTTP parameter whitelist.
+	f.ClientAuthenticationStrategy = s.publicClient
 	s.provider = compose.Compose(f, s.store, compose.NewOAuth2HMACStrategy(f), compose.OAuth2AuthorizeExplicitFactory, compose.OAuth2RefreshTokenGrantFactory, compose.OAuth2PKCEFactory, compose.OAuth2TokenIntrospectionFactory, compose.OAuth2TokenRevocationFactory)
 	return s, nil
+}
+func (s *Server) publicClient(ctx context.Context, r *http.Request, form url.Values) (fosite.Client, error) {
+	if len(r.Header.Values("Authorization")) != 0 || len(form["client_id"]) != 1 || len(form.Get("client_id")) != 43 {
+		return nil, fosite.ErrInvalidClient
+	}
+	for _, name := range []string{"client_assertion", "client_assertion_type", "client_secret", "jwks", "jwks_uri", "request", "request_uri"} {
+		if _, ok := form[name]; ok {
+			return nil, fosite.ErrInvalidClient
+		}
+	}
+	client, e := s.store.GetClient(ctx, form.Get("client_id"))
+	if e != nil || !client.IsPublic() {
+		return nil, fosite.ErrInvalidClient
+	}
+	return client, nil
 }
 func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.metadata)
@@ -472,6 +493,17 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 	s.provider.WriteRevocationResponse(r.Context(), w, e)
 }
 func (s *Server) TokenVerifier(ctx context.Context, token string, r *http.Request) (*ma.TokenInfo, error) {
+	info, e := s.verifyToken(ctx, token, r)
+	if e != nil {
+		return nil, e
+	}
+	info.Extra["revalidate"] = func(inner context.Context) bool {
+		fresh, e := s.verifyToken(inner, token, r)
+		return e == nil && fresh.UserID == info.UserID
+	}
+	return info, nil
+}
+func (s *Server) verifyToken(ctx context.Context, token string, r *http.Request) (*ma.TokenInfo, error) {
 	if len(token) > 4096 || r.URL.Query().Has("access_token") {
 		return nil, ma.ErrInvalidToken
 	}
@@ -496,4 +528,74 @@ func (s *Server) integration(ctx context.Context, tenant, client string) (Integr
 		return Integration{}, ma.ErrInvalidToken
 	}
 	return v, nil
+}
+
+// Connection resolves the existing consented account/client binding for the
+// shared workflow. Caller-supplied account names or issuer roles are not used.
+func (s *Server) Connection(ctx context.Context, tenant string) (Integration, string, error) {
+	r, e := s.cfg.State.Get(ctx, "integration", tenant)
+	var v Integration
+	if e != nil || !r.Active || decode(r.Value, &v) != nil || v.Tenant != tenant || r.Subject != v.Account || !s.cfg.AccountActive(ctx, v.Account) {
+		return Integration{}, "", ma.ErrInvalidToken
+	}
+	client, e := s.store.GetClient(ctx, v.Client)
+	if e != nil || len(client.GetRedirectURIs()) == 0 {
+		return Integration{}, "", ma.ErrInvalidToken
+	}
+	u, e := url.Parse(client.GetRedirectURIs()[0])
+	if e != nil || u.Host == "" {
+		return Integration{}, "", ma.ErrInvalidToken
+	}
+	return v, u.Host, nil
+}
+
+type Connection struct {
+	Ref      string `json:"connectionRef"`
+	Callback string `json:"callbackHost"`
+	Active   bool   `json:"active"`
+	Expires  int64  `json:"expires"`
+}
+
+func (s *Server) Connections(ctx context.Context, account string) ([]Connection, error) {
+	if !s.cfg.AccountActive(ctx, account) {
+		return nil, ma.ErrInvalidToken
+	}
+	records, e := s.cfg.State.Connections(ctx, account)
+	if e != nil {
+		return nil, cs.ErrUnavailable
+	}
+	out := make([]Connection, 0, len(records))
+	for _, r := range records {
+		var v Integration
+		if decode(r.Value, &v) != nil || v.Account != account || r.Subject != account || v.Tenant != r.Key {
+			return nil, cs.ErrUnavailable
+		}
+		callback := "Unavailable client"
+		if client, e := s.store.GetClient(ctx, v.Client); e == nil && len(client.GetRedirectURIs()) > 0 {
+			if u, e := url.Parse(client.GetRedirectURIs()[0]); e == nil {
+				callback = u.Host
+			}
+		}
+		out = append(out, Connection{v.Tenant, callback, r.Active, r.Expires.Unix()})
+	}
+	return out, nil
+}
+func (s *Server) Disconnect(ctx context.Context, account, tenant string) error {
+	tx, e := s.cfg.State.Begin(ctx)
+	if e != nil {
+		return cs.ErrUnavailable
+	}
+	defer s.cfg.State.Rollback(tx)
+	r, e := s.cfg.State.Get(tx, "integration", tenant)
+	var v Integration
+	if e != nil || decode(r.Value, &v) != nil || v.Account != account || v.Tenant != tenant || r.Subject != account || !s.cfg.AccountActive(tx, account) {
+		return ErrConnectionUnavailable
+	}
+	if e = s.cfg.State.Disconnect(tx, tenant, account); e != nil {
+		return cs.ErrUnavailable
+	}
+	if e = s.cfg.State.Commit(tx); e != nil {
+		return cs.ErrUnavailable
+	}
+	return nil
 }

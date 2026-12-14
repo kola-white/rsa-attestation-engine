@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/ory/fosite"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -336,5 +337,85 @@ func TestOAuthUnsupportedAssertionsCannotInstallKeysOrRemoteRequests(t *testing.
 	}
 	if status, _ := f.exchange(t, f.codeForm(code)); status != 200 {
 		t.Fatal("unsupported parameter consumed legitimate code", status)
+	}
+}
+
+func TestPublicClientStrategyExcludesJWTAuthenticationBehindHTTPGuards(t *testing.T) {
+	f := setup(t)
+	provider, ok := f.server.provider.(*fosite.Fosite)
+	if !ok {
+		t.Fatal("unexpected OAuth provider")
+	}
+	strategy := provider.Config.GetClientAuthenticationStrategy(context.Background())
+	if strategy == nil {
+		t.Fatal("default optional JWT strategy enabled")
+	}
+	r := httptest.NewRequest("POST", f.tls.URL+prefix+"/token", nil)
+	if client, e := strategy(context.Background(), r, url.Values{"client_id": {f.id}}); e != nil || !client.IsPublic() {
+		t.Fatal("public none strategy", e)
+	}
+	for _, key := range []string{"client_assertion", "client_assertion_type", "client_secret", "jwks", "jwks_uri", "request", "request_uri"} {
+		if _, e := strategy(context.Background(), r, url.Values{"client_id": {f.id}, key: {"untrusted"}}); e == nil {
+			t.Fatal("unsupported SDK client authentication", key)
+		}
+	}
+	r.Header.Set("Authorization", "Basic forbidden")
+	if _, e := strategy(context.Background(), r, url.Values{"client_id": {f.id}}); e == nil {
+		t.Fatal("secret client authentication enabled")
+	}
+}
+
+func TestDisconnectReconnectionNeverRearmsOldGrantsAndRechecksQueuedAccess(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	code := f.authorize(t, "allow")
+	status, tokens := f.exchange(t, f.codeForm(code))
+	if status != 200 {
+		t.Fatal("exchange", status)
+	}
+	resource, _ := http.NewRequest("POST", f.server.cfg.Resource, nil)
+	oldAccess := tokens["access_token"].(string)
+	oldRefresh := tokens["refresh_token"].(string)
+	info, e := f.server.TokenVerifier(ctx, oldAccess, resource)
+	if e != nil {
+		t.Fatal(e)
+	}
+	check, ok := info.Extra["revalidate"].(func(context.Context) bool)
+	if !ok || !check(ctx) {
+		t.Fatal("missing transaction-time access check")
+	}
+	connections, e := f.server.Connections(ctx, account)
+	if e != nil || len(connections) != 1 || !connections[0].Active || connections[0].Callback != "verifier.invalid" {
+		t.Fatal("own connection list", connections, e)
+	}
+	if e = f.server.Disconnect(ctx, "ff000000-0000-4000-8000-000000000002", info.UserID); e == nil {
+		t.Fatal("foreign account disconnected")
+	}
+	if !check(ctx) {
+		t.Fatal("foreign action altered grant")
+	}
+	if e = f.server.Disconnect(ctx, account, info.UserID); e != nil {
+		t.Fatal(e)
+	}
+	if check(ctx) {
+		t.Fatal("already-verified queued token survived disconnect")
+	}
+	connections, e = f.server.Connections(ctx, account)
+	if e != nil || len(connections) != 1 || connections[0].Active {
+		t.Fatal("disconnect not visible", e)
+	}
+	newCode := f.authorize(t, "allow")
+	status, newTokens := f.exchange(t, f.codeForm(newCode))
+	if status != 200 {
+		t.Fatal("explicit reconnect", status, newTokens)
+	}
+	if _, e = f.server.TokenVerifier(ctx, newTokens["access_token"].(string), resource); e != nil {
+		t.Fatal("new consented grant unavailable", e)
+	}
+	if _, e = f.server.TokenVerifier(ctx, oldAccess, resource); e == nil {
+		t.Fatal("reconnect rearmed old access")
+	}
+	if status, _ = f.exchange(t, url.Values{"client_id": {f.id}, "grant_type": {"refresh_token"}, "refresh_token": {oldRefresh}, "resource": {f.server.cfg.Resource}}); status == 200 {
+		t.Fatal("reconnect rearmed old refresh")
 	}
 }

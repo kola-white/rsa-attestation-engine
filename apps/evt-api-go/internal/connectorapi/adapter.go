@@ -14,6 +14,7 @@ import (
 	"time"
 
 	ca "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorauth"
+	cp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorprincipal"
 	pa "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/presentationaccess"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -76,7 +77,7 @@ func New(c Config) (*Adapter, error) {
 	mcp.AddTool(a.server, &mcp.Tool{Name: "create_verification_request", Description: "Create a consented role-credential verification request. Give the holder the returned Cvera link. This does not obtain consent or issue credentials.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, IdempotentHint: true, OpenWorldHint: &no}}, a.create)
 	mcp.AddTool(a.server, &mcp.Tool{Name: "get_verification_request", Description: "Check whether the holder has privately submitted a presentation; returns references and workflow state only.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &no}}, a.status)
 	mcp.AddTool(a.server, &mcp.Tool{Name: "verify_presentation", Description: "Verify the holder-authorized presentation reference using Cvera's existing independent verification engine. Produces point-in-time technical checks and an authenticated private receipt link. Repeats reconcile the original result.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, IdempotentHint: true, OpenWorldHint: &no}}, a.verify)
-	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return a.server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 8192})
+	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return a.server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 8192, PropagateRequestCancellation: true})
 	a.handler = a.protect(stream)
 	return a, nil
 }
@@ -163,7 +164,16 @@ func principal(info *auth.TokenInfo, scope string) (string, error) {
 	}
 	return info.UserID, nil
 }
+func checked(ctx context.Context, info *auth.TokenInfo) context.Context {
+	if info == nil {
+		return ctx
+	}
+	check, _ := info.Extra["revalidate"].(func(context.Context) bool)
+	return cp.WithCheck(ctx, info.UserID, check)
+}
 func (a *Adapter) create(ctx context.Context, r *mcp.CallToolRequest, in CreateArgs) (*mcp.CallToolResult, pa.Created, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	var info *auth.TokenInfo
 	if r != nil && r.Extra != nil {
 		info = r.Extra.TokenInfo
@@ -172,10 +182,12 @@ func (a *Adapter) create(ctx context.Context, r *mcp.CallToolRequest, in CreateA
 	if e != nil {
 		return nil, pa.Created{}, e
 	}
-	out, e := a.cfg.Workflow.Create(ctx, tenant, in.IdempotencyKey, in.Purpose)
+	out, e := a.cfg.Workflow.Create(checked(ctx, info), tenant, in.IdempotencyKey, in.Purpose)
 	return nil, out, safeError(e)
 }
 func (a *Adapter) status(ctx context.Context, r *mcp.CallToolRequest, in StatusArgs) (*mcp.CallToolResult, pa.Created, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	var info *auth.TokenInfo
 	if r != nil && r.Extra != nil {
 		info = r.Extra.TokenInfo
@@ -184,10 +196,12 @@ func (a *Adapter) status(ctx context.Context, r *mcp.CallToolRequest, in StatusA
 	if e != nil {
 		return nil, pa.Created{}, e
 	}
-	out, e := a.cfg.Workflow.Status(ctx, tenant, in.TransactionRef)
+	out, e := a.cfg.Workflow.Status(checked(ctx, info), tenant, in.TransactionRef)
 	return nil, out, safeError(e)
 }
 func (a *Adapter) verify(ctx context.Context, r *mcp.CallToolRequest, in VerifyArgs) (*mcp.CallToolResult, pa.Outcome, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	var info *auth.TokenInfo
 	if r != nil && r.Extra != nil {
 		info = r.Extra.TokenInfo
@@ -196,14 +210,14 @@ func (a *Adapter) verify(ctx context.Context, r *mcp.CallToolRequest, in VerifyA
 	if e != nil {
 		return nil, pa.Outcome{}, e
 	}
-	out, e := a.cfg.Workflow.Verify(ctx, tenant, in.TransactionRef, in.PresentationRef)
+	out, e := a.cfg.Workflow.Verify(checked(ctx, info), tenant, in.TransactionRef, in.PresentationRef)
 	return nil, out, safeError(e)
 }
 func safeError(e error) error {
 	if e == nil {
 		return nil
 	}
-	for _, known := range []error{pa.ErrUnavailable, pa.ErrState, pa.ErrExpired, pa.ErrConsent, pa.ErrConflict, pa.ErrBusy, pa.ErrFoundation} {
+	for _, known := range []error{pa.ErrUnavailable, pa.ErrState, pa.ErrExpired, pa.ErrConsent, pa.ErrConflict, pa.ErrBusy, pa.ErrFoundation, pa.ErrAccess} {
 		if errors.Is(e, known) {
 			return known
 		}
@@ -234,6 +248,9 @@ func write(w http.ResponseWriter, v any, e error) {
 		if errors.Is(e, pa.ErrState) {
 			code = 503
 		}
+		if errors.Is(e, pa.ErrAccess) {
+			code = 403
+		}
 		if errors.Is(e, pa.ErrBusy) {
 			code = 429
 		}
@@ -253,7 +270,7 @@ func (a *Adapter) httpCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "INSUFFICIENT_AUTHORIZATION", 403)
 		return
 	}
-	out, e := a.cfg.Workflow.Create(r.Context(), tenant, in.IdempotencyKey, in.Purpose)
+	out, e := a.cfg.Workflow.Create(checked(r.Context(), auth.TokenInfoFromContext(r.Context())), tenant, in.IdempotencyKey, in.Purpose)
 	write(w, out, e)
 }
 func (a *Adapter) httpStatus(w http.ResponseWriter, r *http.Request) {
@@ -266,7 +283,7 @@ func (a *Adapter) httpStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "INSUFFICIENT_AUTHORIZATION", 403)
 		return
 	}
-	out, e := a.cfg.Workflow.Status(r.Context(), tenant, in.TransactionRef)
+	out, e := a.cfg.Workflow.Status(checked(r.Context(), auth.TokenInfoFromContext(r.Context())), tenant, in.TransactionRef)
 	write(w, out, e)
 }
 func (a *Adapter) httpVerify(w http.ResponseWriter, r *http.Request) {
@@ -279,6 +296,6 @@ func (a *Adapter) httpVerify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "INSUFFICIENT_AUTHORIZATION", 403)
 		return
 	}
-	out, e := a.cfg.Workflow.Verify(r.Context(), tenant, in.TransactionRef, in.PresentationRef)
+	out, e := a.cfg.Workflow.Verify(checked(r.Context(), auth.TokenInfoFromContext(r.Context())), tenant, in.TransactionRef, in.PresentationRef)
 	write(w, out, e)
 }

@@ -50,6 +50,7 @@ jobs:
           npm run test:credential-ui
           npm run test:holder-consent
           npm run test:mcp03-handoff
+          npm run test:mcp03-auth
           npm run typecheck:expo
 
       - name: Set up Go

@@ -143,3 +143,52 @@ approval/publication require their real evidence. No new owner licensing decisio
 is pending: Apache-2.0 alignment is applied; third-party licenses are preserved.
 
 M-3 Accessibility → M-2 Adoption → M-1 Dependency → M-0 Monetization → M+.
+
+### Checkpoint 3 — application integration
+
+The existing application now has opt-in MCP-03 wiring through an owner-protected
+configuration file. Empty configuration preserves the existing routes and starts
+no connector workers. Invalid configuration blocks connector routes while keeping
+the existing application available. No production configuration was installed.
+
+New components bind browser identity to verified Kratos cookies and existing
+active canonical accounts; bind holder selection to immutable issuance facts
+and original adjudication timestamps; provide private holder/receipt/connection
+pages; and add cancellation, bounded receipt deletion and client disconnection.
+No account, reviewer assignment, issuer grant or credential is created by them.
+The existing Cvera login has a constrained, short-lived return to OAuth consent.
+
+Owner-controlled genuine readiness is disabled by default and checked again
+inside final transactions. Identity queries reuse the reserved transaction and
+existing pool; a one-connection regression covers pool starvation. Request-local
+token checks revalidate queued/reconciled client access inside the same state
+transaction. Disconnection invalidates old grants so explicit reconnection cannot
+rearm them. Holder withdrawal is allowed independently of request-key expiry.
+
+A fixed-profile consumer refreshes authenticated public trust/status through the
+existing engine, with no credential or human decision. It commits authenticated
+high-water observations, including a newer trust descriptor received with bad
+status, refuses missing state, follows no redirects and bounds transport/time.
+Monitoring respects signed expiry, status TTL, policy ages and root validity.
+Sequential refresh and expired-copy cleanup workers use the existing process and
+pool. Cleanup can remove expired connector copies while readiness is held; it
+cannot delete original protected records or reset history. Production scheduling
+and recurring publisher activation have not occurred.
+
+The full Go race suite passes with both isolated PG16 integration fixtures,
+including the existing HTTP/database tests (HTTP package 211.839s). New coverage
+includes the composed application hold, identity/private boundaries, readiness
+withdrawal, expiry cleanup, public refresh, disconnect/reconnection, queued access
+and private history after revocation. Nine web login-return/auth privacy tests,
+five native context/receipt tests and Expo typechecking pass. Linked binary and
+main-source security applicability are documented separately; final committed
+release scans and CI remain required. This is a source checkpoint, not deployment
+or final M-3 acceptance.
+
+Remaining independent engineering includes complete self-service holder
+installation/transfer, explicit initial-state/recovery tooling, recurring
+publisher integration, privacy-safe usage accounting, capacity/soak and recovery
+validation, publication/review materials and final CI/release integration. Real
+genuine foundation/coverage, independent participation and publication remain
+separate gates. OD-01–OD-03 are accepted as referenced by the owner; no new
+licensing or implementation approval is requested.
