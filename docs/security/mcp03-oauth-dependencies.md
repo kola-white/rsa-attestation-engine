@@ -62,6 +62,38 @@ of the connector release review; no general security exception is created.
 Raw before/after scan streams remain private implementation evidence. No
 vulnerability allowlist or production security gate was weakened.
 
+### Exact committed artifact review
+
+On December 14, 2026 UTC, clean commit
+`4c2e59b6a9def1e1336cebe3c5dcf9bb3f019892` was cross-built with Go1.26.12,
+CGO disabled, Linux/amd64 and the exact revision stamp. All three binaries were
+scanned using govulncheck v1.9.0; none reports the blocked target IDs
+GO-2026-6611/6809/6859. These are direct committed binary builds, not evidence of
+a deployed image; CI's actual Docker build and provenance checks remain required.
+
+- API: the same seven baseline IDs plus GO-2026-6810–6813. Source analysis reports
+  five potential call records for three of those IDs (6810/6812/6813), through
+  the default JWT client-authentication fallback described above. The explicit
+  public `none` strategy and independent HTTP/registration guards remain the
+  runtime applicability boundary. No zero-called claim is made for the API.
+- Publisher: the same seven accepted baseline IDs; the new watch mode repeats
+  the existing leased, journaled operation and introduces no auth/issuer policy.
+- Dormant owner tool: six baseline IDs (without the API's QUIC finding) plus the
+  same four optional go-jose/v3 IDs. Its source-entry scan reports no called
+  records for those four. It imports protected configuration validation and
+  existing public verification; it starts no OAuth provider or network listener,
+  invokes no JWT client-authentication strategy and accepts no remote requests.
+  Owner database access and strict protected-file input remain mandatory.
+
+The new API and owner-tool release checks now reject unknown advisory IDs in
+addition to the existing blocked targets. Known IDs require these narrowly scoped
+applicability dispositions and the protocol regressions; this does not permit
+new JWT/JWK/OIDC paths or waive a security finding in another configuration.
+The existing publisher gate remains unchanged. Raw binary/source streams,
+compiler metadata, checksums and source revision are retained in protected
+MCP-03 evidence. Actual publication/genuine activation still require their own
+accepted security, privacy, foundation and operational gates.
+
 Primary references: [Fosite](https://github.com/ory/fosite),
 [Go vulnerability database](https://vuln.go.dev/),
 [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization),

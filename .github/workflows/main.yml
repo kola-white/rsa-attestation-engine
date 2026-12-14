@@ -218,6 +218,16 @@ jobs:
           blocked = findings & {"GO-2026-6611", "GO-2026-6809", "GO-2026-6859"}
           if blocked:
               raise SystemExit("Unfixed release findings: " + ", ".join(sorted(blocked)))
+          # Accepted baseline applicability plus the public-client-only SDK
+          # boundary reviewed in docs/security/mcp03-oauth-dependencies.md.
+          # These are not patched-version claims; new IDs require review.
+          reviewed = {
+              "GO-2025-4017", "GO-2025-4233", "GO-2026-4771", "GO-2026-4772",
+              "GO-2026-5004", "GO-2026-5676", "GO-2026-5764",
+              "GO-2026-6810", "GO-2026-6811", "GO-2026-6812", "GO-2026-6813",
+          }
+          if findings - reviewed:
+              raise SystemExit("New API advisory requires applicability review: " + ", ".join(sorted(findings - reviewed)))
           print("Targeted release fixes verified; remaining advisories require documented dispositions:", sorted(findings))
           PYSCAN
 
@@ -293,6 +303,13 @@ jobs:
           blocked = findings & {"GO-2026-6611", "GO-2026-6809", "GO-2026-6859"}
           if not binary_scan or not binary_sbom or blocked:
               raise SystemExit("Owner tool release security check failed: " + ", ".join(sorted(blocked)))
+          reviewed = {
+              "GO-2025-4017", "GO-2025-4233", "GO-2026-4771", "GO-2026-4772",
+              "GO-2026-5004", "GO-2026-5676",
+              "GO-2026-6810", "GO-2026-6811", "GO-2026-6812", "GO-2026-6813",
+          }
+          if findings - reviewed:
+              raise SystemExit("New owner-tool advisory requires applicability review: " + ", ".join(sorted(findings - reviewed)))
           print("Owner tool targeted fixes verified; remaining advisories require applicability review:", sorted(findings))
           PYSCAN
 
