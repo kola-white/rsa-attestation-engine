@@ -84,8 +84,9 @@ available. A backup timestamp is not a current trust or PITR freshness proof.
    checkpoint, rejects equivocation/crossed histories, and authenticates fresh
    public material through the existing engine. The checkpoint is trusted
    verifier-owned public state, never holder/client-supplied data. Preserve the
-   prepared intent. Missing trusted history, an expired restored trust record,
-   or unavailable current public material blocks normal recovery.
+   prepared intent. Missing/mismatched trusted history or unavailable current
+   authenticated public material blocks normal recovery. Public storage-lease
+   expiry does not erase retained floors or prove signed-material freshness.
 6. `mcp03-control apply-held-recovery --config OLD_CONFIG --next-config NEXT_CONFIG --intent PLAN --archive ARCHIVE --held-intent HELD_INTENT`
    compares the complete source namespace to the exact archive in one owner
    transaction, authenticates and re-encrypts every record under the new epoch,

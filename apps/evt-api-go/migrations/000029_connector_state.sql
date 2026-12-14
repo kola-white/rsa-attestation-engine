@@ -78,7 +78,9 @@ BEGIN
  PERFORM 1 FROM public.connector_control WHERE singleton FOR SHARE;
  IF NOT EXISTS(SELECT 1 FROM public.connector_control WHERE singleton AND recovery_epoch=p_epoch)
  THEN RAISE EXCEPTION 'connector unavailable' USING ERRCODE='55000';END IF;
- DELETE FROM public.connector_records WHERE expires_at<=clock_timestamp();
+ -- Public verifier high-water state is bounded by namespace/payload quotas,
+ -- not a personal-data lease. Never lose rollback knowledge during a hold.
+ DELETE FROM public.connector_records WHERE kind<>'trust' AND expires_at<=clock_timestamp();
  GET DIAGNOSTICS n=ROW_COUNT;RETURN n;
 END $f$;
 
@@ -99,7 +101,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 BEGIN
  PERFORM public.connector_state_guard(p_epoch);
  RETURN QUERY SELECT r.subject,r.request_id,r.expires_at,r.active,r.payload,r.payload_revision
-  FROM public.connector_records r WHERE r.kind=p_kind AND r.record_key=p_key AND r.expires_at>clock_timestamp();
+  FROM public.connector_records r WHERE r.kind=p_kind AND r.record_key=p_key
+   AND (r.kind='trust' OR r.expires_at>clock_timestamp());
 END $f$;
 
 CREATE FUNCTION public.connector_state_put(p_epoch text,p_kind text,p_key text,p_subject text,p_request text,p_expires timestamptz,p_active boolean,p_payload bytea,p_revision bigint) RETURNS void
@@ -110,8 +113,9 @@ BEGIN
  IF p_expires<=clock_timestamp() OR p_expires>clock_timestamp()+interval '31 days'
   OR (p_kind NOT IN ('presentation','transaction','receipt','trust') AND octet_length(p_payload)>65564)
  THEN RAISE EXCEPTION 'connector record bounds' USING ERRCODE='22023';END IF;
- -- Delete only this namespace's expired records; never evidence/credentials.
- DELETE FROM public.connector_records WHERE expires_at<=clock_timestamp();
+ -- Private copy leases cannot erase retained public rollback floors. Public
+ -- material freshness/authority is always checked by the original engine.
+ DELETE FROM public.connector_records WHERE kind<>'trust' AND expires_at<=clock_timestamp();
  SELECT * INTO STRICT limits FROM public.connector_control WHERE singleton;
  SELECT count(*),coalesce(sum(octet_length(payload)),0) INTO total_rows,total_bytes FROM public.connector_records;
  SELECT octet_length(payload),payload_revision INTO old_bytes,old_revision FROM public.connector_records WHERE kind=p_kind AND record_key=p_key;

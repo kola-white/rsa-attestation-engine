@@ -283,3 +283,14 @@ production unattended publisher/monitoring acceptance, live approved policy and
 support material, safe reviewer access, publisher/domain verification and actual
 platform approval/publication remain separate gates. No production migration,
 configuration, publisher activation, genuine issuance or Tara assignment changed.
+
+Final engineering review found and corrected a source-only retention issue:
+generic copy expiry could remove public trust high-water records during a
+prolonged readiness hold. Both scheduled and write-time cleanup now preserve
+that bounded public history, and reads retain its rollback knowledge after the
+storage lease expires. Signature, freshness, status and key/authority windows
+remain engine checks on every use. Owner recovery preserves expired public
+storage metadata but still requires the matching protected profile checkpoint
+and authenticated current public material. Private-copy expiry is unchanged.
+This issue affected unreleased migration 29 only; no production incident or
+accepted A1/A2 reopening occurred.

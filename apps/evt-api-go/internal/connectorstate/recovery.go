@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 )
 
 // RecoveryArchive contains only the existing encrypted namespace and opaque
@@ -201,7 +200,7 @@ func (s *SQLStore) RecoverHeld(ctx context.Context, next *SQLStore, archive Reco
 		}
 		seen[id] = true
 		if r.Kind == "trust" {
-			if foundTrust || r.Key != trustKey || !r.Active || (!reconcile && !r.Expires.After(time.Now())) {
+			if foundTrust || r.Key != trustKey || !r.Active {
 				return "", ErrConflict
 			}
 			foundTrust = true

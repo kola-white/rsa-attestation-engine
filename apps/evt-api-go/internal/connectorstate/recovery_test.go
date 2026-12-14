@@ -18,6 +18,7 @@ func TestHeldNamespaceRecoveryRevokesOldGrantsAndPreservesHistory(t *testing.T) 
 	owner, _ := NewSQL(f.Admin, key, f.Epoch)
 	profile := "abcdefghijklmnopqrstuvwxyz_1234567890123456"
 	oldTrust, _ := pt.NewState().Snapshot()
+	trustLease := time.Now().Add(time.Second)
 	for _, r := range []Record{
 		{Kind: "trust", Key: profile, Value: oldTrust},
 		{Kind: "integration", Key: "old-integration", Subject: "old-account", Value: []byte(`{"client":"old"}`)},
@@ -28,6 +29,9 @@ func TestHeldNamespaceRecoveryRevokesOldGrantsAndPreservesHistory(t *testing.T) 
 	} {
 		r.Active = true
 		r.Expires = time.Now().Add(time.Hour)
+		if r.Kind == "trust" {
+			r.Expires = trustLease
+		}
 		if e := runtime.Put(ctx, r); e != nil {
 			t.Fatal(e)
 		}
@@ -37,6 +41,9 @@ func TestHeldNamespaceRecoveryRevokesOldGrantsAndPreservesHistory(t *testing.T) 
 	}
 	if e := owner.HoldOwner(ctx); e != nil {
 		t.Fatal(e)
+	}
+	if delay := time.Until(trustLease) + 20*time.Millisecond; delay > 0 {
+		time.Sleep(delay)
 	}
 	if _, e := runtime.CaptureHeld(ctx); e == nil {
 		t.Fatal("runtime acquired recovery authority")

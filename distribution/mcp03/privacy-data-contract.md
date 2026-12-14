@@ -20,6 +20,7 @@ rank candidates, infer suitability, decide employment or issue a credential.
 | AI result | Technical verification flags, point-in-time evaluation time, opaque receipt reference/private URL | No role claims, names, evidence, raw credential/proof, key or holder capability is returned to the model. A repeated committed result is identified as reconciliation of the original evaluation. |
 | Human recipient receipt | Issuer-asserted role context only after an accepted presentation | Existing authenticated recipient account only. The recipient may delete the private connector copy; the replay ledger and original protected records remain. |
 | Operational accounting | UTC day, keyed integration pseudonym, fixed counters/cohort and optional accepted-evidence digest | Encrypted; current day plus seven completed days. Owner aggregate reports omit pseudonyms/digests. No personal fields, evidence contents or raw credentials are used for adoption analytics. |
+| Public verifier history | Authenticated public trust/status artifacts and version/time floors | Retained across copy-lease expiry under namespace/payload quotas; governed recovery/profile reconciliation preserves known floors. Retention does not make signed material fresh or extend any key/authority window. |
 
 Source controls bound body sizes, storage, concurrency, transport and request
 time; fail closed on missing trust, revoked access, invalid authority/status,

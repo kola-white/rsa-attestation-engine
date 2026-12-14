@@ -45,6 +45,10 @@ There are at most 512 registered clients and eight connections per account.
 Expired connector copies are pruned every minute even while readiness is held;
 an external recovery fence blocks old workers. No original claim, evidence,
 issuer, reviewer or holder-binding records are deleted by this cleanup.
+Bounded public trust high-water records are retained across copy-lease expiry
+and readiness holds. They contain public artifacts/floors, not private credential
+copies. The existing engine still checks signature, current expiry, authority
+and status freshness on use; retaining a floor cannot make an old token current.
 
 These budgets share the existing API/database pools. Saturation denies new work
 and never silently drops replay/trust history or creates a paid entitlement.

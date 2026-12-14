@@ -157,6 +157,61 @@ func TestSQLStateIsolationAtomicityAndRecovery(t *testing.T) {
 	}
 }
 
+func TestPublicTrustFloorsSurviveCopyExpiryAndReadinessHold(t *testing.T) {
+	f := connectortest.Postgres(t)
+	ctx := context.Background()
+	s, e := NewSQL(f.Runtime, bytes.Repeat([]byte{7}, 32), f.Epoch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	expires := time.Now().Add(time.Second)
+	for _, r := range []Record{
+		{Kind: "trust", Key: "retained-public-floor", Value: []byte(`{"publicHighWater":7}`)},
+		{Kind: "receipt", Key: "expired-private-copy", Value: []byte(`{"syntheticPrivateCopy":true}`)},
+	} {
+		r.Active = true
+		r.Expires = expires
+		if e = s.Put(ctx, r); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if delay := time.Until(expires) + 20*time.Millisecond; delay > 0 {
+		time.Sleep(delay)
+	}
+	if _, e = f.Admin.Exec(`UPDATE public.connector_control SET enabled=false`); e != nil {
+		t.Fatal(e)
+	}
+	if n, e := s.Prune(ctx); e != nil || n != 1 {
+		t.Fatal("held cleanup did not distinguish public floors/private copies", n, e)
+	}
+	var n int
+	if f.Admin.QueryRow(`SELECT count(*) FROM public.connector_records WHERE kind='trust'`).Scan(&n) != nil || n != 1 {
+		t.Fatal("held cleanup erased public rollback knowledge")
+	}
+	// Disposable fixture activation only: expired public storage metadata cannot
+	// erase trust history. It never establishes freshness of a signed artifact.
+	if _, e = f.Admin.Exec(`UPDATE public.connector_control SET enabled=true`); e != nil {
+		t.Fatal(e)
+	}
+	r, e := s.Get(ctx, "trust", "retained-public-floor")
+	if e != nil || !bytes.Equal(r.Value, []byte(`{"publicHighWater":7}`)) {
+		t.Fatal("retained floor unreadable after hold", e)
+	}
+	if e = s.Put(ctx, Record{Kind: "client", Key: "fresh-client", Value: []byte(`{}`), Active: true, Expires: time.Now().Add(time.Hour)}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Get(ctx, "trust", "retained-public-floor"); e != nil {
+		t.Fatal("write-time cleanup erased public floor", e)
+	}
+	r.Expires = time.Now().Add(30 * 24 * time.Hour)
+	if e = s.Put(ctx, r); e != nil {
+		t.Fatal("public state cannot advance after hold", e)
+	}
+	if _, e = s.Get(ctx, "receipt", "expired-private-copy"); !errors.Is(e, ErrNotFound) {
+		t.Fatal("expired private data retained", e)
+	}
+}
+
 func TestOwnerReadinessWithdrawalSerializesWithAcceptance(t *testing.T) {
 	f := connectortest.Postgres(t)
 	s, e := NewSQL(f.Runtime, bytes.Repeat([]byte{7}, 32), f.Epoch)
