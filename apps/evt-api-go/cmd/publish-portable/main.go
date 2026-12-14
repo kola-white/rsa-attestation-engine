@@ -1,5 +1,6 @@
-// publish-portable is an operator-only, single-shot publisher. No listener is
-// started and ordinary API deployment does not invoke or activate this command.
+// publish-portable is an operator-only publisher; default remains single-shot.
+// Explicit --watch repeats the same journaled operation at a fixed five-minute
+// cadence. No listener is started and API deployment never activates it.
 package main
 
 import (
@@ -81,12 +82,50 @@ func run(ctx context.Context) (int64, error) {
 func main() {
 	parent, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) > 1 {
+		if len(os.Args) != 2 || os.Args[1] != "--watch" {
+			os.Exit(1)
+		}
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		watch(parent, ticker.C, 120*time.Second, run, emit)
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
 	defer cancel()
 	version, err := run(ctx)
+	emit(version, err)
 	if err != nil {
-		_ = json.NewEncoder(os.Stderr).Encode(map[string]string{"outcome": "PUBLICATION_UNCONFIRMED"})
 		os.Exit(1)
 	}
-	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"outcome": "PUBLICATION_CONFIRMED", "version": version})
+}
+func emit(version int64, err error) {
+	if err != nil {
+		_ = json.NewEncoder(os.Stderr).Encode(map[string]string{"outcome": "PUBLICATION_UNCONFIRMED", "utc": time.Now().UTC().Format(time.RFC3339)})
+		return
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"outcome": "PUBLICATION_CONFIRMED", "version": version, "utc": time.Now().UTC().Format(time.RFC3339)})
+}
+
+// A single sequential worker: no overlapping publication or deadline extension.
+// Every retry goes through the existing durable pending-intent reconciliation,
+// publisher lease, scope/authority/key window checks and fixed destination.
+func watch(ctx context.Context, ticks <-chan time.Time, timeout time.Duration, publish func(context.Context) (int64, error), report func(int64, error)) {
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		job, cancel := context.WithTimeout(ctx, timeout)
+		v, e := publish(job)
+		cancel()
+		report(v, e)
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-ticks:
+			if !ok {
+				return
+			}
+		}
+	}
 }

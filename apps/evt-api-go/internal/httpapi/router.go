@@ -12,7 +12,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/auth"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/buildinfo"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/config"
+	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorapp"
 	evtdb "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/db"
 	evtmod "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evt"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/storage"
@@ -122,7 +124,32 @@ func NewRouter(cfg *config.Config) http.Handler {
 
 	mux.Handle("/v1/", evtEngine)
 
-	return withReqLog(withCORS(withRequestLimit(mux)))
+	legacy := withReqLog(withCORS(withRequestLimit(mux)))
+	if cfg.ConnectorFile == "" {
+		return legacy
+	}
+	connector, err := connectorapp.New(cfg.ConnectorFile, connectorapp.Dependencies{DB: db, Auth: cfg.Auth, KratosOrigin: cfg.Kratos.PublicBaseURL, Facts: s.issuanceVerifier, Version: buildinfo.GitSHA})
+	if err != nil {
+		log.Print("MCP03 unavailable; connector requests remain blocked")
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if connectorapp.Owns(r.URL.Path) {
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, "MCP03_NOT_READY", 503)
+				return
+			}
+			legacy.ServeHTTP(w, r)
+		})
+	}
+	connector.Start(context.Background())
+	// Connector references, cookie/session data and private bodies bypass the
+	// legacy request logger/CORS/one-MiB wrapper. Its own bounded handlers apply.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if connectorapp.Owns(r.URL.Path) {
+			connector.ServeHTTP(w, r)
+			return
+		}
+		legacy.ServeHTTP(w, r)
+	})
 }
 
 func withReqLog(next http.Handler) http.Handler {

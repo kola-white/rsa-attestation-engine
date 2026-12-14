@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "cvera": {
+      "type": "streamable-http",
+      "url": "https://api.cvera.app/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.cvera.app/mcp03/oauth/authorize",
+            "tokenUrl": "https://api.cvera.app/mcp03/oauth/token",
+            "registrationUrl": "https://api.cvera.app/mcp03/oauth/register",
+            "authorizationServerBase": "https://api.cvera.app",
+            "resource": "https://api.cvera.app/mcp",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["cvera:verify", "cvera:transactions", "offline_access"],
+            "oidcEnabled": false
+          }
+        }
+      }
+    }
+  }
+}

@@ -63,3 +63,37 @@ func InspectPublication(trust, status string, anchor Anchor, policy Policy, hist
 	}
 	return PublicationMetadata{TrustVersion: m.Version, StatusVersion: st.Version, TrustIat: m.Iat, StatusIat: st.Iat, StatusBits: bits}, nil
 }
+
+// ObservePublication refreshes public trust/status high-water state without a
+// credential, subject, holder proof or employment authority decision. It uses
+// the existing Verify and publication inspection paths, not another verifier.
+// Preserve Snapshot even on error: a newer authenticated trust descriptor may
+// have been observed before an invalid, rolled-back or stale status response.
+func ObservePublication(trust, status string, anchor Anchor, policy Policy, state *State) (PublicationMetadata, error) {
+	invalid := errors.New("public trust refresh unavailable")
+	in := Input{Anchor: anchor, Policy: policy, Trust: &Artifact{Availability: "AVAILABLE", JWS: trust}}
+	// With no credential this call can authenticate/retain only public trust.
+	// Its credential result is not accepted or exposed as a verification result.
+	r, e := Verify(in, state)
+	if e != nil || r.Material != "VALID" {
+		return PublicationMetadata{}, invalid
+	}
+	metadata, e := InspectPublication(trust, status, anchor, policy, false)
+	if e != nil {
+		return PublicationMetadata{}, invalid
+	}
+	var manifest Manifest
+	if jwtPayload(trust, anchor.Key, "cvera-trust-material+jwt", &manifest) != nil {
+		return PublicationMetadata{}, invalid
+	}
+	sc := scope(in)
+	sk := sc + "/status/" + manifest.Status.URI
+	if state.retainStatus(sc+"/trust", trust, sk, status, metadata.StatusVersion, metadata.StatusIat, policy.MinStatusVersion) != "RETAINED" {
+		return PublicationMetadata{}, invalid
+	}
+	t, s := state.matches(sc+"/trust", trust, sk, status)
+	if !t || !s {
+		return PublicationMetadata{}, invalid
+	}
+	return metadata, nil
+}

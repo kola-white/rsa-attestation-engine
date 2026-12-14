@@ -32,7 +32,23 @@ function configured(file) {
 const [operation, configPath, ...args] = process.argv.slice(2);
 try {
   const { config, c } = configured(configPath);
-  if (operation === "preview" && args.length === 1) {
+  if (operation === "preview-mcp" && args.length === 2) {
+    const { previewMCP } = await import("../mcp03/holder-workflow.mjs");
+    const [handoffPath, previewPath] = args;
+    const ticket = await previewMCP(config.state, c, JSON.parse(safeRead(handoffPath)));
+    privateWrite(previewPath, JSON.stringify(ticket, null, 2) + "\n");
+    console.log(JSON.stringify({ previewWritten: true, authorizationRequired: true }));
+  } else if (operation === "present-mcp-authorized" && args.length === 5) {
+    const { releaseMCP } = await import("../mcp03/holder-workflow.mjs");
+    const [handoffPath, previewPath, receiptPath, vaultPath, outputPath] = args;
+    const rawPreview = safeRead(previewPath), interactionReceipt = JSON.parse(safeRead(receiptPath));
+    authorizedPreview(rawPreview, interactionReceipt);
+    const key = unlock(vaultPath, fs.readFileSync(0, "utf8").replace(/\r?\n$/, ""));
+    const presentation = await releaseMCP(config.state, c, JSON.parse(safeRead(handoffPath)),
+      rawPreview, interactionReceipt, key);
+    privateWrite(outputPath, presentation);
+    console.log(JSON.stringify({ presentationWritten: true }));
+  } else if (operation === "preview" && args.length === 1) {
     const ticket = await previewRetained(config.state, c, bindGenuineEvaluator);
     // Full actual disclosure is written only to the protected holder-local
     // preview file. The human must inspect it before confirming its exact ID.

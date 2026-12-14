@@ -21,11 +21,14 @@
     "test:trust": "python3 interoperability/stage4d/run.py",
     "test:reuse": "python3 interoperability/stage4e/run.py",
     "test:credential-ui": "tsx --test tests/credential-portability.test.ts tests/stage4e-device.test.ts",
-    "test:holder-consent": "node --test tests/holder-consent.test.mjs"
+    "test:holder-consent": "node --test tests/holder-consent.test.mjs",
+    "test:mcp03-handoff": "node --test tests/mcp03-handoff.test.mjs",
+    "test:mcp03-holder": "node --test tests/mcp03-holder-transfer.test.mjs",
+    "test:mcp03-auth": "tsx --test tests/mcp03-auth-return.test.ts"
   },
   "keywords": [],
   "author": "Nicholas Whitehouse",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "type": "commonjs",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.930.0",

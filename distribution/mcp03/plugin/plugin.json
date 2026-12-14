@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cvera",
+  "version": "0.1.0",
+  "description": "Verify a holder-authorized Cvera role credential with technical checks and a private receipt.",
+  "author": { "name": "NorStar Systems LLC", "url": "https://cvera.app" },
+  "homepage": "https://cvera.app",
+  "repository": "https://github.com/kola-white/rsa-attestation-engine",
+  "license": "Apache-2.0",
+  "keywords": ["credential-verification", "holder-consent", "portable-credentials"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Cvera",
+        "shortDescription": "Holder-authorized credential verification",
+        "longDescription": "Request an authorized presentation of a supported Cvera employment-role credential. Receive point-in-time technical checks and a private receipt link. The holder keeps their key and reviews disclosure separately. Free within operational limits. No people search, candidate ranking, hiring decisions or credential issuance.",
+        "developerName": "NorStar Systems LLC",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://cvera.app",
+        "privacyPolicyURL": "https://cvera.app/privacy",
+        "termsOfServiceURL": "https://cvera.app/terms",
+        "defaultPrompt": [
+          "Create a Cvera role-credential verification request for a willing holder.",
+          "Check whether my authorized Cvera presentation is ready to verify.",
+          "Verify the authorized presentation using its Cvera references."
+        ],
+        "brandColor": "#652477",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}
