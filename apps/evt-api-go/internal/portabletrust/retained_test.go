@@ -56,3 +56,29 @@ func TestMergeRecoveryCheckpointsPreservesEveryFloor(t *testing.T) {
 		t.Fatal("merge mutated input")
 	}
 }
+
+func TestRecoveryCheckpointMustBelongToTheConfiguredProfile(t *testing.T) {
+	// Scope/retention fixture, not signed material or authority evidence.
+	in := Input{Policy: Policy{Issuer: "https://cvera.app", TrustURI: "https://public.example.invalid/trust"}}
+	s := NewState()
+	prefix := scope(in)
+	s.retain(prefix+"/trust", "synthetic-trust-bytes", 2, 100, 0)
+	s.retain(prefix+"/status/https://public.example.invalid/status", "synthetic-status-bytes", 2, 100, 0)
+	raw, _ := s.Snapshot()
+	if _, e := RestoreProfileCheckpoint(raw, in); e != nil {
+		t.Fatal(e)
+	}
+	other := in
+	other.Policy.TrustURI = "https://other.example.invalid/trust"
+	if _, e := RestoreProfileCheckpoint(raw, other); e == nil {
+		t.Fatal("foreign profile accepted as recovery floor")
+	}
+	s.retain("foreign/trust", "other-trust", 2, 100, 0)
+	raw, _ = s.Snapshot()
+	if _, e := RestoreProfileCheckpoint(raw, in); e == nil {
+		t.Fatal("mixed checkpoint accepted")
+	}
+	if _, e := RestoreProfileCheckpoint([]byte(`{}`), in); e == nil {
+		t.Fatal("empty checkpoint accepted")
+	}
+}

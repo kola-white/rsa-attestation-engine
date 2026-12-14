@@ -226,3 +226,60 @@ and external fence are both restored. No accepted A1/A2 finding was reopened.
 
 Remaining engineering and the real human/platform gates listed at checkpoint 3
 continue; no M-3 gate is declared complete by this source checkpoint.
+
+### Checkpoint 5 — holder setup, bounded operation and offline packaging
+
+The private holder page can download an account-specific public-key/policy
+profile. A native setup adapter compares it with a separately fetched fixed
+Cvera HTTPS template; incoming requests cannot install roots, broker keys or
+endpoints. Initial holder state is explicit, genuine-policy/key-bound and
+marker-protected. Existing holder state/vaults are reused, never reset.
+
+Per-request preparation now produces the existing offline broker's configuration
+without staff editing transaction maps. The existing broker authenticates the
+request, invokes its pinned native dialog and signs inside the network-isolated
+runtime. Connected submission has no vault access, saves an exact upload hash
+before transport and confirms/retransmits only the same saved proof. Profile
+installation, preparation and submission have no issuance capability. Native
+typechecking/building started no keychain operation or human dialog.
+
+The existing operator publisher has an explicit fixed five-minute watch mode,
+with sequential attempts and the same lease/journal/authority checks. No schedule
+was activated. Encrypted UTC-day usage counters commit with workflow state,
+exclude personal fields and do not double-count reconciled transactions. Synthetic,
+internal, unclassified and independently reviewed external cohorts stay distinct;
+no external cohort was assigned. Private aggregate reports omit pseudonyms and
+evidence digests. No analytics service, payment or paid entitlement was added.
+
+A local holder packager stages the existing runtime/helpers and license notices
+without installing them. New MCP-03 distribution requires a reviewed supported
+Node 24/26 LTS runtime; Node 20 evidence is compatibility-only. The Node 24.24.0
+image passed all 13 isolated holder tests with no network, private mounts,
+database, browser session or keychain. Its timeout executable is present. The
+existing holder installation and all accepted production software remain intact.
+
+Offline OpenAI root manifests, fixed OAuth/DCR settings, deterministic ZIP
+builder, draft data/coverage contract and five positive/three negative review
+cases are prepared. Exact package fields were checked against the existing
+official packaging/submission references, without broad feasibility research.
+The ZIP identifies itself as an engineering draft, not submission-ready. No
+account registration, review credentials, walkthrough, upload or publication was
+performed. The required safe sample-account arrangement remains a platform
+review prerequisite; do not weaken genuine policy or substitute real-user data.
+
+Validation: full Go race suite passed with the existing disposable PG16 fixtures
+(existing HTTP integration 250.886 seconds). Subsequent targeted recovery-profile
+scope tests passed. A 32-workflow/two-tenant component load run preserved receipt
+allocation, tenant isolation, identical-operation busy retries and exact usage
+counts; it is not a production throughput/soak claim. Thirteen native-context/
+holder transport tests passed in isolation on Node 24.24.0. Scoped vet, Swift
+typechecking/build and offline ZIP determinism/boundary tests passed. CI now
+includes these controls and scans the dormant owner binary as well.
+
+Remaining: final clean source/release build and security/CI disposition evidence,
+complete engineering review and applicable repository/deployment closure. Actual
+genuine foundation/coverage, supported-client/human self-service evidence,
+production unattended publisher/monitoring acceptance, live approved policy and
+support material, safe reviewer access, publisher/domain verification and actual
+platform approval/publication remain separate gates. No production migration,
+configuration, publisher activation, genuine issuance or Tara assignment changed.

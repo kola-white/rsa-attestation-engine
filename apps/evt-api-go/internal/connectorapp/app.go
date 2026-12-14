@@ -3,6 +3,8 @@ package connectorapp
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"golang.org/x/time/rate"
 	"net/http"
 	"strings"
 	"sync"
@@ -16,6 +18,7 @@ import (
 	cm "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectormaterial"
 	cp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorprincipal"
 	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
+	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	pa "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/presentationaccess"
 )
@@ -65,7 +68,11 @@ func New(path string, d Dependencies) (*App, error) {
 	if e != nil {
 		return nil, ErrConfig
 	}
-	flow, e := pa.New(pa.Config{Origin: f.Origin, Portal: f.Origin, Mode: pa.Genuine, Generation: f.Generation, KID: f.RequestKID, ReferenceKey: c.referenceKey, Signer: c.signer, SignerFrom: f.RequestFrom, SignerUntil: f.RequestUntil, State: state, Trust: f.Trust, Material: material.Material, GenuineReady: ready, Authorize: cp.Check, Credential: identity.Select, Recipient: func(ctx context.Context, tenant string) (pa.Recipient, error) {
+	usage, e := cu.New(state, c.referenceKey, f.Generation, pa.Genuine, f.UsageCohorts)
+	if e != nil {
+		return nil, ErrConfig
+	}
+	flow, e := pa.New(pa.Config{Origin: f.Origin, Portal: f.Origin, Mode: pa.Genuine, Generation: f.Generation, KID: f.RequestKID, ReferenceKey: c.referenceKey, Signer: c.signer, SignerFrom: f.RequestFrom, SignerUntil: f.RequestUntil, State: state, Trust: f.Trust, Material: material.Material, GenuineReady: ready, Authorize: cp.Check, Observe: usage.Record, Credential: identity.Select, Recipient: func(ctx context.Context, tenant string) (pa.Recipient, error) {
 		connection, callback, e := auth.Connection(ctx, tenant)
 		if e != nil {
 			return pa.Recipient{}, pa.ErrUnavailable
@@ -83,7 +90,13 @@ func New(path string, d Dependencies) (*App, error) {
 	if e != nil {
 		return nil, ErrConfig
 	}
-	private, e := ch.New(ch.Config{Origin: f.Origin, LoginURL: f.LoginURL, Account: identity.Private, Workflow: flow, Connections: auth})
+	profileFor := func(ctx context.Context, account string) (any, error) {
+		if !identity.Active(ctx, account) {
+			return nil, pa.ErrAccess
+		}
+		return holderProfile(f, &c.signer.PublicKey, account)
+	}
+	private, e := ch.New(ch.Config{Origin: f.Origin, LoginURL: f.LoginURL, Account: identity.Private, Workflow: flow, Connections: auth, Profile: profileFor})
 	if e != nil {
 		return nil, ErrConfig
 	}
@@ -91,6 +104,29 @@ func New(path string, d Dependencies) (*App, error) {
 	auth.Register(a.mux)
 	transport.Register(a.mux)
 	private.Register(a.mux)
+	publicProfile, e := holderProfile(f, &c.signer.PublicKey, "")
+	if e != nil {
+		return nil, e
+	}
+	publicProfileBytes, e := json.Marshal(publicProfile)
+	if e != nil {
+		return nil, ErrConfig
+	}
+	profileLimit := rate.NewLimiter(2, 8)
+	a.mux.HandleFunc("GET /mcp03/holder-profile", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.URL.RawQuery != "" {
+			http.Error(w, "REQUEST_NOT_ALLOWED", 400)
+			return
+		}
+		if !profileLimit.Allow() {
+			http.Error(w, "FREE_CAPACITY_LIMIT", 429)
+			return
+		}
+		w.Write(publicProfileBytes)
+	})
 	a.mux.HandleFunc("GET /mcp03/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")

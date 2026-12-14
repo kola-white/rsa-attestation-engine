@@ -307,6 +307,9 @@ func (s *Service) Submit(ctx context.Context, token string, u Upload) (Submitted
 	}
 	if !accepted(result) {
 		// Authenticated trust high-water marks survive an invalid presentation.
+		if e = s.observe(tx, "PRESENTATION_DENIED", t.Tenant); e != nil {
+			return Submitted{}, e
+		}
 		if e = s.cfg.State.Commit(tx); e != nil {
 			return Submitted{}, ErrState
 		}
@@ -329,6 +332,9 @@ func (s *Service) Submit(ctx context.Context, token string, u Upload) (Submitted
 	t.Stage = "SUBMITTED"
 	t.PresentationRef = ref
 	if e = s.save(tx, r, t); e != nil {
+		return Submitted{}, e
+	}
+	if e = s.observe(tx, "PRESENTATION_SUBMITTED", t.Tenant); e != nil {
 		return Submitted{}, e
 	}
 	if e = s.cfg.State.Commit(tx); e != nil {
@@ -424,6 +430,13 @@ func (s *Service) Verify(ctx context.Context, tenant, ref, presentationRef strin
 	}
 	if e = s.cfg.State.Delete(tx, "presentation", presentationRef); e != nil {
 		return Outcome{}, ErrState
+	}
+	event := "VERIFICATION_DENIED"
+	if accepted(result) {
+		event = "VERIFICATION_ACCEPTED"
+	}
+	if e = s.observe(tx, event, t.Tenant); e != nil {
+		return Outcome{}, e
 	}
 	if e = s.cfg.State.Commit(tx); e != nil {
 		return Outcome{}, ErrState

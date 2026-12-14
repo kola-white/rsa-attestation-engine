@@ -85,7 +85,7 @@ func call(mux *http.ServeMux, path, body, authorization, cookie, origin string) 
 }
 func TestVerifierTokensCannotBecomeHolderOrRecipientAuthority(t *testing.T) {
 	_, f, mux := setup(t)
-	for _, path := range []string{"/mcp03/holder/context", "/mcp03/holder/select", "/mcp03/holder/decline", "/mcp03/receipt/read", "/mcp03/receipt/delete"} {
+	for _, path := range []string{"/mcp03/holder/context", "/mcp03/holder/profile", "/mcp03/holder/select", "/mcp03/holder/decline", "/mcp03/receipt/read", "/mcp03/receipt/delete"} {
 		w := call(mux, path, `{}`, "Bearer synthetic-oauth-verifier", "", "")
 		if w.Code != 401 {
 			t.Fatal("verifier became private account", path, w.Code)
@@ -93,6 +93,27 @@ func TestVerifierTokensCannotBecomeHolderOrRecipientAuthority(t *testing.T) {
 	}
 	if f.calls.Load() != 0 {
 		t.Fatal("unauthorized workflow call")
+	}
+}
+
+func TestHolderProfileUsesAuthenticatedAccountAndRejectsCallerPolicy(t *testing.T) {
+	h, _, mux := setup(t)
+	var account string
+	h.cfg.Profile = func(_ context.Context, a string) (any, error) {
+		account = a
+		return map[string]string{"expectedSubject": a}, nil
+	}
+	w := call(mux, "/mcp03/holder/profile", `{"account":"forged","anchor":{}}`, "Bearer synthetic-application-access", "", "")
+	if w.Code != 400 || account != "" {
+		t.Fatal("profile accepted caller identity/policy", w.Code)
+	}
+	w = call(mux, "/mcp03/holder/profile", `{}`, "Bearer synthetic-application-access", "", "")
+	if w.Code != 200 || account != "existing-synthetic-account" || !strings.Contains(w.Body.String(), account) {
+		t.Fatal("authenticated profile", w.Code)
+	}
+	w = call(mux, "/mcp03/holder/profile", `{}`, "", "ory_kratos_session=synthetic-session", "https://evil.invalid")
+	if w.Code != 403 {
+		t.Fatal("profile cookie CSRF", w.Code)
 	}
 }
 func TestPrivateCookieActionsRequireExactOriginAndStrictBody(t *testing.T) {

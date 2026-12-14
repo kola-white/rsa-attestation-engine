@@ -30,12 +30,14 @@ type HeldRecovery struct {
 }
 
 func PrepareHeld(before, after app.FileConfig, source *cs.SQLStore, archive cs.RecoveryArchive, checkpoint []byte, trust, status string) (HeldRecovery, error) {
-	var independent map[string]json.RawMessage
-	if json.Unmarshal(checkpoint, &independent) != nil || len(independent) == 0 {
-		return HeldRecovery{}, ErrIntent
-	}
 	old, e := source.RecoveryTrust(archive, pa.ProfileStateKey(before.Trust))
 	if e != nil {
+		return HeldRecovery{}, ErrIntent
+	}
+	if _, e = pt.RestoreProfileCheckpoint(old, before.Trust); e != nil {
+		return HeldRecovery{}, ErrIntent
+	}
+	if _, e = pt.RestoreProfileCheckpoint(checkpoint, before.Trust); e != nil {
 		return HeldRecovery{}, ErrIntent
 	}
 	state, e := pt.MergeRetained(old, checkpoint)
@@ -61,6 +63,12 @@ func ValidateHeld(before, after app.FileConfig, source *cs.SQLStore, archive cs.
 	}
 	old, e := source.RecoveryTrust(archive, pa.ProfileStateKey(before.Trust))
 	if e != nil {
+		return ErrIntent
+	}
+	if _, e = pt.RestoreProfileCheckpoint(old, before.Trust); e != nil {
+		return ErrIntent
+	}
+	if _, e = pt.RestoreProfileCheckpoint(in.Checkpoint, before.Trust); e != nil {
 		return ErrIntent
 	}
 	state, e := pt.MergeRetained(old, in.Checkpoint)

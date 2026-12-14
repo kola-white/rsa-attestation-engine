@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	pt "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/portabletrust"
 	"golang.org/x/sys/unix"
@@ -25,22 +26,23 @@ import (
 var ErrConfig = errors.New("MCP03_PROTECTED_CONFIGURATION_UNAVAILABLE")
 
 type FileConfig struct {
-	Version        int       `json:"version"`
-	Origin         string    `json:"origin"`
-	LoginURL       string    `json:"loginURL"`
-	AllowedOrigins []string  `json:"allowedOrigins"`
-	Epoch          string    `json:"epoch"`
-	FenceFile      string    `json:"fenceFile"`
-	Generation     string    `json:"generation"`
-	StateKey       string    `json:"stateKey"`
-	OAuthSecret    string    `json:"oauthSecret"`
-	ReferenceKey   string    `json:"referenceKey"`
-	RequestKeyFile string    `json:"requestKeyFile"`
-	RequestKID     string    `json:"requestKID"`
-	RequestFrom    time.Time `json:"requestFrom"`
-	RequestUntil   time.Time `json:"requestUntil"`
-	Trust          pt.Input  `json:"trust"`
-	StatusURL      string    `json:"statusURL"`
+	Version        int                  `json:"version"`
+	Origin         string               `json:"origin"`
+	LoginURL       string               `json:"loginURL"`
+	AllowedOrigins []string             `json:"allowedOrigins"`
+	Epoch          string               `json:"epoch"`
+	FenceFile      string               `json:"fenceFile"`
+	Generation     string               `json:"generation"`
+	StateKey       string               `json:"stateKey"`
+	OAuthSecret    string               `json:"oauthSecret"`
+	ReferenceKey   string               `json:"referenceKey"`
+	RequestKeyFile string               `json:"requestKeyFile"`
+	RequestKID     string               `json:"requestKID"`
+	RequestFrom    time.Time            `json:"requestFrom"`
+	RequestUntil   time.Time            `json:"requestUntil"`
+	Trust          pt.Input             `json:"trust"`
+	StatusURL      string               `json:"statusURL"`
+	UsageCohorts   map[string]cu.Cohort `json:"usageCohorts,omitempty"`
 }
 type loaded struct {
 	file                                FileConfig

@@ -20,6 +20,7 @@ import (
 	app "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorapp"
 	ctl "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorcontrol"
 	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
+	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	pa "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/presentationaccess"
 )
 
@@ -132,6 +133,32 @@ func run(ctx context.Context, args []string) (string, error) {
 		}
 		return "RECOVERY_PREPARED_NOT_APPLIED", nil
 	}
+	if args[0] == "usage-summary" {
+		if !app.EpochAllowed(c) {
+			return "", ctl.ErrIntent
+		}
+		db, e := owner(ctx)
+		if e != nil {
+			return "", e
+		}
+		defer db.Close()
+		state, e := cs.NewSQL(db, key, c.Epoch)
+		if e != nil {
+			return "", e
+		}
+		records, e := state.OwnerUsage(ctx)
+		if e != nil {
+			return "", e
+		}
+		summary, e := cu.Summarize(records)
+		if e != nil {
+			return "", e
+		}
+		if e = write(*output, summary); e != nil {
+			return "", e
+		}
+		return "PRIVATE_USAGE_SUMMARY_RETAINED", nil
+	}
 	if args[0] == "reconcile-recovery-preparation" {
 		next, _, e := app.ControlConfig(*nextConfigPath)
 		if e != nil {
@@ -230,7 +257,7 @@ func run(ctx context.Context, args []string) (string, error) {
 			return "ENCRYPTED_NAMESPACE_CAPTURED_HELD", nil
 		}
 		var archive cs.RecoveryArchive
-		if e = readJSON(*archivePath, 400<<20, &archive); e != nil {
+		if e = readJSON(*archivePath, 512<<20, &archive); e != nil {
 			return "", e
 		}
 		if args[0] == "prepare-held-recovery" {

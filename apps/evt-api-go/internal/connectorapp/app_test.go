@@ -142,6 +142,32 @@ func TestComposedApplicationMaintainsGenuineHoldAndExistingAccountBoundary(t *te
 	if w.Code != 503 || !strings.Contains(w.Body.String(), "GENUINE_FOUNDATION_NOT_READY") {
 		t.Fatal("genuine hold bypassed", w.Code, w.Body.String())
 	}
+	// Installation metadata is independent of issuance/adjudication readiness;
+	// it contains public keys and the authenticated account's subject only.
+	r = httptest.NewRequest("GET", f.Origin+"/mcp03/holder-profile", nil)
+	w = httptest.NewRecorder()
+	a.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatal("public profile", w.Code)
+	}
+	for _, secret := range []string{f.StateKey, f.OAuthSecret, f.ReferenceKey, f.Epoch, f.FenceFile, f.Generation, f.RequestKeyFile, account} {
+		if strings.Contains(w.Body.String(), secret) {
+			t.Fatal("public profile exposed private configuration")
+		}
+	}
+	var public map[string]any
+	if json.Unmarshal(w.Body.Bytes(), &public) != nil || public["policy"].(map[string]any)["expectedSubject"] != "" {
+		t.Fatal("public profile account scope")
+	}
+	r = httptest.NewRequest("POST", f.Origin+"/mcp03/holder/profile", strings.NewReader(`{}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", "Bearer "+token)
+	w = httptest.NewRecorder()
+	a.ServeHTTP(w, r)
+	var personal map[string]any
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &personal) != nil || personal["policy"].(map[string]any)["expectedSubject"] != account {
+		t.Fatal("private profile lost existing identity", w.Code)
+	}
 	var count int
 	var marker string
 	if db.Admin.QueryRow(`SELECT count(*) FROM public.connector_records`).Scan(&count) != nil || count != 0 {

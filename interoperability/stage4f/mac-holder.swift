@@ -52,7 +52,10 @@ func lookup(_ account:String) throws -> Data {
 }
 func emit(_ value:[String:Any]) throws { print(String(data:try JSONSerialization.data(withJSONObject:value,options:.sortedKeys),encoding:.utf8)!) }
 func main() throws {
-    guard CommandLine.arguments.count==2, ["selftest","init","proof","preview","present"].contains(CommandLine.arguments[1]) else {throw Denied()}
+    guard CommandLine.arguments.count>=2 else {throw Denied()}
+    let requested=CommandLine.arguments[1]
+    guard (CommandLine.arguments.count==2 && ["selftest","init","proof","preview","present"].contains(requested)) ||
+          (CommandLine.arguments.count==3 && requested=="mcp-share" && CommandLine.arguments[2].range(of:"^[A-Za-z0-9_-]{43}$",options:.regularExpression) != nil) else {throw Denied()}
     let mode=CommandLine.arguments[1],data=root.appendingPathComponent("data"),runtime=root.appendingPathComponent("runtime")
     try privateDir(root);try privateDir(data);try privateDir(root.appendingPathComponent("bin"))
     guard let cfg=try JSONSerialization.jsonObject(with:readPrivate(root.appendingPathComponent("mechanism.json"))) as? [String:Any] else {throw Denied()}
@@ -107,6 +110,30 @@ func main() throws {
         let result=try child(["/runtime/stage4e/cli.mjs","proof","/holder/holder.vault","/holder/challenge.json"],lookup("holder"),data)
         try writeNew(data.appendingPathComponent("holder-proof.jwt"),result)
         try emit(["holderProofWritten":true,"secretExported":false]);return
+    }
+    if mode=="mcp-share" {
+        let name="mcp03-"+CommandLine.arguments[2],job=data.appendingPathComponent(name),prefix="/holder/"+name
+        try privateDir(job)
+        guard !fm.fileExists(atPath:job.appendingPathComponent("preview.json").path),
+              !fm.fileExists(atPath:job.appendingPathComponent("consent.json").path),
+              !fm.fileExists(atPath:job.appendingPathComponent("presentation.sd-jwt").path),
+              let expected=cfg["consentHelperSHA256"] as? String else {throw Denied()}
+        let consent=root.appendingPathComponent("bin/holder-consent")
+        guard hash(try readPrivate(consent))==expected else {throw Denied()}
+        _ = try child(["/runtime/stage4f/holder-cli.mjs","preview-mcp",prefix+"/holder-config.json",prefix+"/handoff.json",prefix+"/preview.json"],nil,data)
+        // Existing native human dialog only; the connected transport cannot
+        // call the keychain or replace this helper with an incoming executable.
+        let dialog=Process();dialog.executableURL=consent
+        dialog.arguments=["authorize",job.appendingPathComponent("preview.json").path,job.appendingPathComponent("consent.json").path]
+        dialog.environment=["HOME":fm.homeDirectoryForCurrentUser.path,"PATH":"/usr/bin:/bin"]
+        let output=Pipe(),errors=Pipe();dialog.standardOutput=output;dialog.standardError=errors
+        try dialog.run();let result=output.fileHandleForReading.readDataToEndOfFile();_ = errors.fileHandleForReading.readDataToEndOfFile();dialog.waitUntilExit()
+        guard dialog.terminationStatus==0,result.count<=16384 else {throw Denied()}
+        guard fm.fileExists(atPath:job.appendingPathComponent("consent.json").path) else {
+            try emit(["authorized":false,"presentationWritten":false]);return
+        }
+        _ = try child(["/runtime/stage4f/holder-cli.mjs","present-mcp-authorized",prefix+"/holder-config.json",prefix+"/handoff.json",prefix+"/preview.json",prefix+"/consent.json","/holder/holder.vault",prefix+"/presentation.sd-jwt"],lookup("holder"),data)
+        try emit(["presentationWritten":true,"secretExported":false,"network":"none","transferRequired":true]);return
     }
     let args = mode=="preview" ? ["/runtime/stage4f/holder-cli.mjs","preview","/holder/holder-config.json","/holder/preview.json"] : ["/runtime/stage4f/holder-cli.mjs","present-authorized","/holder/holder-config.json","/holder/preview.json","/holder/consent.json","/holder/holder.vault","/holder/presentation.sd-jwt"]
     _ = try child(args,mode=="present" ? lookup("holder") : nil,data)

@@ -64,6 +64,7 @@ type Config struct {
 	Credential                            func(context.Context, string, string) (Selection, error)
 	GenuineReady                          func(context.Context) bool
 	Authorize                             func(context.Context, string) bool
+	Observe                               func(context.Context, string, string, time.Time) error
 	Now                                   func() time.Time // Synthetic test seam only; genuine time cannot be configured.
 }
 type Service struct {
@@ -310,10 +311,20 @@ func (s *Service) Create(ctx context.Context, tenant, idempotency, purpose strin
 	if e = s.save(tx, r, t); e != nil {
 		return Created{}, e
 	}
+	if e = s.observe(tx, "REQUEST_CREATED", tenant); e != nil {
+		return Created{}, e
+	}
 	if e = s.cfg.State.Commit(tx); e != nil {
 		return Created{}, ErrState
 	}
 	return s.created(t), nil
+}
+
+func (s *Service) observe(ctx context.Context, event, tenant string) error {
+	if s.cfg.Observe != nil && s.cfg.Observe(ctx, event, tenant, s.cfg.Now()) != nil {
+		return ErrState
+	}
+	return nil
 }
 func (s *Service) created(t Transaction) Created {
 	return Created{Contract: Contract, TransactionRef: t.Context.TransactionRef, HolderURL: strings.TrimRight(s.cfg.Portal, "/") + "/mcp03/holder#" + t.Context.TransactionRef, Expires: t.Context.Expires, Status: t.Stage, PresentationRef: t.PresentationRef}

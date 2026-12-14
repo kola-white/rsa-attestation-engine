@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 )
 
 // Snapshot retains authenticated public artifacts and their high-water marks.
@@ -14,6 +15,29 @@ func (s *State) Snapshot() ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return json.Marshal(s.data)
+}
+
+// RestoreProfileCheckpoint requires a nonempty protected local checkpoint for
+// this exact configured anchor/issuer/URI. A different profile is not an
+// independent floor for recovery. Artifact authentication still occurs on use.
+func RestoreProfileCheckpoint(raw []byte, in Input) (*State, error) {
+	s, e := RestoreState(raw)
+	if e != nil {
+		return nil, e
+	}
+	prefix := scope(in)
+	if _, ok := s.data[prefix+"/trust"]; !ok {
+		return nil, errors.New("missing profile trust checkpoint")
+	}
+	for key := range s.data {
+		if key == prefix+"/trust" {
+			continue
+		}
+		if !strings.HasPrefix(key, prefix+"/status/") || !uri(strings.TrimPrefix(key, prefix+"/status/")) {
+			return nil, errors.New("foreign profile checkpoint")
+		}
+	}
+	return s, nil
 }
 
 // RestoreState restores only a bounded, trusted local snapshot. Authentication

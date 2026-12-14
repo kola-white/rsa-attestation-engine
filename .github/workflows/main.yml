@@ -50,6 +50,7 @@ jobs:
           npm run test:credential-ui
           npm run test:holder-consent
           npm run test:mcp03-handoff
+          npm run test:mcp03-holder
           npm run test:mcp03-auth
           npm run typecheck:expo
 
@@ -72,6 +73,9 @@ jobs:
 
       - name: Validate bounded recovery controls
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
+
+      - name: Validate offline MCP-03 distribution boundaries
+        run: PYTHONDONTWRITEBYTECODE=1 python3 distribution/mcp03/test_package.py
 
       - name: Verify portable interoperability on isolated Node 20
         run: |
@@ -121,6 +125,20 @@ jobs:
           path: .ci-evidence/stage4f-policy.json
           if-no-files-found: error
 
+      - name: Verify MCP-03 holder setup and transfer on supported isolated Node 24
+        run: |
+          docker pull node:24-bookworm-slim
+          python3 interoperability/mcp03/run-holder-tests.py --output .ci-evidence/mcp03-holder.json
+
+      - name: Preserve MCP-03 synthetic holder evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp03-holder-${{ github.sha }}
+          path: |
+            .ci-evidence/mcp03-holder.json
+            .ci-evidence/mcp03-holder.tap
+          if-no-files-found: error
+
       - name: Preserve independent MCP acceptance evidence
         uses: actions/upload-artifact@v4
         with:
@@ -159,6 +177,7 @@ jobs:
             "${container_id}:/evt-api-go" \
             /tmp/evt-api-go-ci
           docker cp "${container_id}:/publish-portable" /tmp/cvera-publish-portable-ci
+          docker cp "${container_id}:/mcp03-control" /tmp/cvera-mcp03-control-ci
 
           python3 - <<'PYIDENTITY'
           import os
@@ -243,6 +262,40 @@ jobs:
           print("Publisher advisory applicability rechecked:", sorted(findings))
           PYSCAN
 
+      - name: Verify dormant MCP-03 owner tool release security
+        working-directory: apps/evt-api-go
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go version -m /tmp/cvera-mcp03-control-ci > ../../.ci-evidence/mcp03-control-build.txt
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 \
+            -mode=binary -json /tmp/cvera-mcp03-control-ci > ../../.ci-evidence/mcp03-control-vuln.json
+          python3 - <<'PYSCAN'
+          import json
+          from pathlib import Path
+          root = Path("../../.ci-evidence")
+          build = (root / "mcp03-control-build.txt").read_text()
+          if "go1.26.12" not in build or "GOOS=linux" not in build or "GOARCH=amd64" not in build:
+              raise SystemExit("Unexpected owner tool compiler/target")
+          raw = (root / "mcp03-control-vuln.json").read_text()
+          decoder = json.JSONDecoder()
+          findings = set()
+          binary_scan = binary_sbom = False
+          while raw.strip():
+              value, end = decoder.raw_decode(raw.lstrip())
+              raw = raw.lstrip()[end:]
+              if "config" in value:
+                  binary_scan = value["config"].get("scan_mode") == "binary"
+              if "SBOM" in value:
+                  binary_sbom = value["SBOM"].get("go_version") == "go1.26.12"
+              if "finding" in value:
+                  findings.add(value["finding"]["osv"])
+          blocked = findings & {"GO-2026-6611", "GO-2026-6809", "GO-2026-6859"}
+          if not binary_scan or not binary_sbom or blocked:
+              raise SystemExit("Owner tool release security check failed: " + ", ".join(sorted(blocked)))
+          print("Owner tool targeted fixes verified; remaining advisories require applicability review:", sorted(findings))
+          PYSCAN
+
       - name: Preserve release verification evidence
         uses: actions/upload-artifact@v4
         with:
@@ -253,6 +306,8 @@ jobs:
             .ci-evidence/go-release-vuln.json
             .ci-evidence/portable-publication-build.txt
             .ci-evidence/portable-publication-vuln.json
+            .ci-evidence/mcp03-control-build.txt
+            .ci-evidence/mcp03-control-vuln.json
           if-no-files-found: error
 
       - name: Create CI evidence manifest

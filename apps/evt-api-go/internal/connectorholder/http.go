@@ -34,6 +34,7 @@ type Config struct {
 	Account          func(*http.Request) (string, error)
 	Workflow         Workflow
 	Connections      ConnectionAccess
+	Profile          func(context.Context, string) (any, error)
 }
 type Handler struct {
 	cfg   Config
@@ -59,6 +60,7 @@ func New(c Config) (*Handler, error) {
 }
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("/mcp03/holder/context", h.wrap(http.HandlerFunc(h.context), 8192, true))
+	mux.Handle("/mcp03/holder/profile", h.wrap(http.HandlerFunc(h.profile), 8192, true))
 	mux.Handle("/mcp03/holder/select", h.wrap(http.HandlerFunc(h.selectCredential), 8192, true))
 	mux.Handle("/mcp03/holder/decline", h.wrap(http.HandlerFunc(h.decline), 8192, true))
 	mux.Handle("/mcp03/holder/submit", h.wrap(http.HandlerFunc(h.submit), 2<<20, false))
@@ -159,6 +161,18 @@ func write(w http.ResponseWriter, v any, e error) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 func who(r *http.Request) string { v, _ := r.Context().Value(accountKey{}).(string); return v }
+func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
+	var empty struct{}
+	if !read(w, r, &empty) {
+		return
+	}
+	if h.cfg.Profile == nil {
+		write(w, nil, pa.ErrState)
+		return
+	}
+	out, e := h.cfg.Profile(r.Context(), who(r))
+	write(w, out, e)
+}
 func (h *Handler) context(w http.ResponseWriter, r *http.Request) {
 	var in request
 	if !read(w, r, &in) {

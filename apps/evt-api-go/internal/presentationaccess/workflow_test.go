@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	cp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorprincipal"
 	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
 	ct "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectortest"
+	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	hp "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/holderpresentation"
 	pt "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/portabletrust"
@@ -33,6 +35,8 @@ type fixture struct {
 	s                                        *Service
 	store                                    *cs.SQLStore
 	runtime                                  *sql.DB
+	admin                                    *sql.DB
+	epoch                                    string
 	holder                                   *rsa.PrivateKey
 	credential, subject, tenant, otherTenant string
 	status                                   func(int64, bool) *pt.Artifact
@@ -101,7 +105,7 @@ func setup(t *testing.T) *fixture {
 	}
 	var claims jwt.MapClaims
 	_ = json.Unmarshal(raw, &claims)
-	f := &fixture{store: store, runtime: db.Runtime, holder: holder, subject: base.Policy.ExpectedSubject, tenant: hp.Hash("test-tenant"), otherTenant: hp.Hash("other-tenant"), now: time.Now().UTC().Truncate(time.Second)}
+	f := &fixture{store: store, runtime: db.Runtime, admin: db.Admin, epoch: db.Epoch, holder: holder, subject: base.Policy.ExpectedSubject, tenant: hp.Hash("test-tenant"), otherTenant: hp.Hash("other-tenant"), now: time.Now().UTC().Truncate(time.Second)}
 	now := f.now.Unix()
 	claims["iat"] = now
 	claims["nbf"] = now
@@ -559,6 +563,170 @@ func TestExpiredRequestSignerCannotPreventHolderWithdrawal(t *testing.T) {
 	if out, e := f.s.Decline(context.Background(), f.subject, c.TransactionRef); e != nil || out.Status != "DECLINED" {
 		t.Fatal("signer expiry blocked withdrawal", out, e)
 	}
+}
+
+func TestUsageCountsCommittedTransactionsOnceAcrossIdempotentRepeats(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, e := cu.New(f.store, bytes.Repeat([]byte{6}, 32), f.c.Generation, Synthetic, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s.cfg.Observe = r.Record
+	c, h, u := f.create(t, "usage_idempotency_0001")
+	if _, e = f.s.Create(ctx, f.tenant, "usage_idempotency_0001", Purpose); e != nil {
+		t.Fatal(e)
+	}
+	sub, e := f.s.Submit(ctx, h.TransferToken, u)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.s.Submit(ctx, h.TransferToken, u); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef); e != nil {
+		t.Fatal(e)
+	}
+	owner, _ := cs.NewSQL(f.admin, bytes.Repeat([]byte{42}, 32), f.epoch)
+	rows, e := owner.OwnerUsage(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	summary, e := cu.Summarize(rows)
+	if e != nil || len(summary.Days) != 1 {
+		t.Fatal("usage summary", e)
+	}
+	events := summary.Days[0].Events
+	if events["REQUEST_CREATED"] != 1 || events["PRESENTATION_SUBMITTED"] != 1 || events["VERIFICATION_ACCEPTED"] != 1 || summary.Days[0].Class != "SYNTHETIC" {
+		t.Fatal("replays inflated usage", summary)
+	}
+}
+
+func TestAccountingFailureCannotLeaveAProvisionedTransaction(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.s.cfg.Observe = func(context.Context, string, string, time.Time) error { return cu.ErrUsage }
+	id := "usage_idempotency_failure"
+	if _, e := f.s.Create(ctx, f.tenant, id, Purpose); !errors.Is(e, ErrState) {
+		t.Fatal("uncommitted creation reported success", e)
+	}
+	if _, e := f.store.Get(ctx, "transaction", f.s.transactionRef(f.tenant, id)); !errors.Is(e, cs.ErrNotFound) {
+		t.Fatal("failed accounting left transaction", e)
+	}
+}
+
+func TestBoundedSyntheticWorkflowSoakAcrossTwoTenants(t *testing.T) {
+	f := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	usage, e := cu.New(f.store, bytes.Repeat([]byte{6}, 32), f.c.Generation, Synthetic, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s.cfg.Observe = usage.Record
+	const perTenant = 16
+	var wg sync.WaitGroup
+	var completed atomic.Int32
+	var busy atomic.Int32
+	retry := func(op func() error) error {
+		for {
+			e := op()
+			if !errors.Is(e, ErrBusy) {
+				return e
+			}
+			busy.Add(1)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}
+	var mu sync.Mutex
+	receipts := map[string]bool{}
+	start := time.Now()
+	for n, tenant := range []string{f.tenant, f.otherTenant} {
+		wg.Add(1)
+		go func(n int, tenant string) {
+			defer wg.Done()
+			for i := 0; i < perTenant; i++ {
+				c, e := f.s.Create(ctx, tenant, fmt.Sprintf("soak_request_%02d_%04d", n, i), Purpose)
+				if e != nil {
+					t.Error(e)
+					return
+				}
+				var h Handoff
+				e = retry(func() error {
+					var err error
+					h, err = f.s.Select(ctx, f.subject, c.TransactionRef, digest(f.credential))
+					return err
+				})
+				if e != nil {
+					t.Error(e)
+					return
+				}
+				u := f.upload(t, h)
+				var sub Submitted
+				e = retry(func() error { var err error; sub, err = f.s.Submit(ctx, h.TransferToken, u); return err })
+				if e != nil {
+					t.Error(e)
+					return
+				}
+				var out Outcome
+				e = retry(func() error {
+					var err error
+					out, err = f.s.Verify(ctx, tenant, c.TransactionRef, sub.PresentationRef)
+					return err
+				})
+				if e != nil || !accepted(out.Verification) || out.Execution != "PERFORMED" {
+					t.Error("synthetic soak failed", e)
+					return
+				}
+				var repeat Outcome
+				e = retry(func() error {
+					var err error
+					repeat, err = f.s.Verify(ctx, tenant, c.TransactionRef, sub.PresentationRef)
+					return err
+				})
+				if e != nil || repeat.Execution != "RECONCILED" || repeat.EvaluatedAt != out.EvaluatedAt {
+					t.Error("soak replay not reconciled", e)
+					return
+				}
+				other := f.tenant
+				if tenant == other {
+					other = f.otherTenant
+				}
+				if _, e = f.s.Status(ctx, other, c.TransactionRef); e == nil {
+					t.Error("cross-tenant soak disclosure")
+					return
+				}
+				mu.Lock()
+				if receipts[out.ReceiptRef] {
+					t.Error("duplicate receipt allocation")
+				}
+				receipts[out.ReceiptRef] = true
+				mu.Unlock()
+				completed.Add(1)
+			}
+		}(n, tenant)
+	}
+	wg.Wait()
+	if completed.Load() != 2*perTenant || len(receipts) != 2*perTenant {
+		t.Fatal("incomplete synthetic component soak", completed.Load())
+	}
+	owner, _ := cs.NewSQL(f.admin, bytes.Repeat([]byte{42}, 32), f.epoch)
+	rows, e := owner.OwnerUsage(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	summary, e := cu.Summarize(rows)
+	if e != nil || len(summary.Days) != 1 || summary.Days[0].Integrations != 2 || summary.Days[0].Events["VERIFICATION_ACCEPTED"] != 2*perTenant {
+		t.Fatal("soak counter integrity", e)
+	}
+	t.Logf("synthetic component soak: %d workflows, two tenants, two workers, %d bounded busy responses reconciled with identical operations, %s; no genuine authority, human consent or production throughput demonstrated", completed.Load(), busy.Load(), time.Since(start).Round(time.Millisecond))
 }
 
 func TestRestartAfterRequestKeyExpiryPreservesPrivateHistoryAndDeletion(t *testing.T) {

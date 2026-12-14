@@ -2,9 +2,13 @@
 (() => {
   const byId = id => document.getElementById(id);
   const message = text => { byId("message").textContent = text; };
-  const ref = location.hash.slice(1);
-  history.replaceState(null, "", location.pathname);
+  const ref = location.hash.slice(1) || history.state?.cveraPrivateRef || "";
   const valid = /^[A-Za-z0-9_-]{43}$/.test(ref);
+  history.replaceState(valid ? {cveraPrivateRef:ref} : null, "", location.pathname);
+  function download(value,name) {
+    const blob = URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+"\n"],{type:"application/json"}));
+    const link = document.createElement("a");link.href = blob;link.download = name;link.click();setTimeout(()=>URL.revokeObjectURL(blob),1000);
+  }
   async function post(path, body) {
     const response = await fetch(path, {method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",body:JSON.stringify(body)});
     if (!response.ok) {
@@ -35,7 +39,10 @@
     }
     byId("reload").addEventListener("click",loadConnections);loadConnections();return;
   }
-  if (!valid) { message("Open the complete private Cvera link supplied for this workflow."); byId("reload").disabled = true; return; }
+  if(document.body.dataset.page==="holder")byId("download-profile").addEventListener("click",async()=>{
+    try{download(await post("/mcp03/holder/profile",{}),"cvera-holder-profile.json");message("Account-specific holder profile downloaded. Install it through the approved Cvera holder client; it does not issue a credential or authorize disclosure.");}catch(e){message(e.message);}
+  });
+  if (!valid) { message("You can prepare your holder profile here. To share a credential, open the complete private Cvera request link."); byId("reload").disabled = true; return; }
   if (document.body.dataset.page === "holder") {
     let digest, expires = 0;
     async function load() {
@@ -60,8 +67,7 @@
       try {
         if (!digest || Date.now() >= expires*1000) throw Error("This request expired or no credential was selected.");
         const h = await post("/mcp03/holder/select",{transactionRef:ref,credentialDigest:digest});
-        const blob = URL.createObjectURL(new Blob([JSON.stringify(h,null,2)+"\n"],{type:"application/json"}));
-        const link = document.createElement("a");link.href = blob;link.download = "cvera-private-handoff.json";link.click();setTimeout(()=>URL.revokeObjectURL(blob),1000);
+        download(h,"cvera-private-handoff.json");
         byId("decline").disabled = false;byId("handoff-help").hidden = false;message("Private handoff prepared. Credential disclosure still requires fresh native authorization.");
       } catch(e) {message(e.message);byId("prepare").disabled = false;}
     });
