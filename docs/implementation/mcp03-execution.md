@@ -192,3 +192,37 @@ validation, publication/review materials and final CI/release integration. Real
 genuine foundation/coverage, independent participation and publication remain
 separate gates. OD-01–OD-03 are accepted as referenced by the owner; no new
 licensing or implementation approval is requested.
+
+### Checkpoint 4 — explicit state control and recovery fencing
+
+Owner-only initial installation now records an immutable installed marker and
+authenticates the public profile before persisting its first trust checkpoint.
+It commits disabled. Exact initial-commit reconciliation cannot recreate missing
+history. Normal application startup still cannot initialize state.
+
+The external protected epoch fence blocks every connector route and worker after
+a recovery change, including old processes facing restored readiness rows.
+Explicit preparation/fencing/checkpoint/archive/recovery commands preserve the
+encrypted source namespace, merge independently retained trust floors, require
+authenticated current public material, re-encrypt only connector records and
+invalidate all old grants/challenges/integrations. Private receipt contents and
+expiry dates remain unchanged. Recovery commits held with genuine readiness
+false; exact uncertain-commit reconciliation cannot apply a historical intent.
+No restoration, installation, configuration or production activation occurred.
+
+The existing publisher already supports stable signed JWT aliases alongside its
+atomic version pointer; targeted source inspection confirmed the consumer's
+configured endpoints match that contract. No publisher redesign was needed.
+An expired request broker can no longer prevent application startup for private
+history/withdrawal; current broker/root windows remain mandatory for new work.
+
+Seven targeted Go race-test packages pass against the existing disposable local
+PG16 fixture, covering protected owner files, namespace recovery, old-epoch
+denial, exact reconciliation, receipt preservation and unchanged protected
+synthetic markers. These tests are not a production restoration or genuine
+human acceptance. See `docs/operations/mcp03-state-control.md` for the procedure
+and the explicit limit: a database alone cannot detect rollback when its epoch
+and external fence are both restored. No accepted A1/A2 finding was reopened.
+
+Remaining engineering and the real human/platform gates listed at checkpoint 3
+continue; no M-3 gate is declared complete by this source checkpoint.

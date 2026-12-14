@@ -560,3 +560,32 @@ func TestExpiredRequestSignerCannotPreventHolderWithdrawal(t *testing.T) {
 		t.Fatal("signer expiry blocked withdrawal", out, e)
 	}
 }
+
+func TestRestartAfterRequestKeyExpiryPreservesPrivateHistoryAndDeletion(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, h, u := f.create(t, "idempotency_00012")
+	sub, e := f.s.Submit(ctx, h.TransferToken, u)
+	if e != nil {
+		t.Fatal(e)
+	}
+	out, e := f.s.Verify(ctx, f.tenant, c.TransactionRef, sub.PresentationRef)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.c.SignerFrom = f.c.Now().Add(-2 * time.Hour)
+	f.c.SignerUntil = f.c.Now().Add(-time.Second)
+	restarted, e := New(f.c)
+	if e != nil {
+		t.Fatal("expired signer disabled private history", e)
+	}
+	if _, e = restarted.PrivateReceipt(ctx, "recipient-account", out.ReceiptRef); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = restarted.Create(ctx, f.tenant, "idempotency_00013", Purpose); !errors.Is(e, ErrFoundation) {
+		t.Fatal("expired signer created request", e)
+	}
+	if e = restarted.DeletePrivateReceipt(ctx, "recipient-account", out.ReceiptRef); e != nil {
+		t.Fatal("expired signer blocked deletion", e)
+	}
+}

@@ -140,7 +140,9 @@ func New(c Config) (*Service, error) {
 	if c.Now == nil {
 		c.Now = time.Now
 	}
-	if c.SignerFrom.After(c.Now()) || !c.SignerUntil.After(c.Now().Add(time.Minute)) {
+	// Construct private history/withdrawal routes even after request-key expiry.
+	// Every positive request/verification checks the actual window in ready.
+	if c.SignerFrom.IsZero() || !c.SignerUntil.After(c.SignerFrom) {
 		return nil, ErrState
 	}
 	pub, e := x509.MarshalPKIXPublicKey(&c.Signer.PublicKey)
@@ -155,6 +157,9 @@ func (s *Service) ready(ctx context.Context) error {
 	}
 	now := s.cfg.Now()
 	if now.Before(s.cfg.SignerFrom) || !now.Before(s.cfg.SignerUntil) {
+		return ErrFoundation
+	}
+	if s.cfg.Mode == Genuine && (now.Unix() < *s.cfg.Trust.Anchor.ValidFrom || now.Unix() >= *s.cfg.Trust.Anchor.ValidUntil) {
 		return ErrFoundation
 	}
 	return nil

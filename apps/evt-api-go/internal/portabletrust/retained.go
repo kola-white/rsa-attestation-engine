@@ -39,3 +39,41 @@ func RestoreState(raw []byte) (*State, error) {
 	}
 	return &State{data: data}, nil
 }
+
+// MergeRetained joins two protected verifier-owned recovery checkpoints. Never
+// accept either argument from a credential sender. It preserves every known
+// floor and rejects equivocation or crossed version/time histories; it does not
+// authenticate artifacts or establish their current freshness.
+func MergeRetained(first, second []byte) (*State, error) {
+	a, err := RestoreState(first)
+	if err != nil {
+		return nil, err
+	}
+	b, err := RestoreState(second)
+	if err != nil {
+		return nil, err
+	}
+	for k, next := range b.data {
+		old, ok := a.data[k]
+		if !ok {
+			a.data[k] = next
+			continue
+		}
+		if next.Version == old.Version {
+			if next.Iat != old.Iat || next.Raw != old.Raw {
+				return nil, errors.New("recovery equivocation")
+			}
+		} else if next.Version > old.Version {
+			if next.Iat < old.Iat {
+				return nil, errors.New("crossed recovery history")
+			}
+			a.data[k] = next
+		} else if next.Iat > old.Iat {
+			return nil, errors.New("crossed recovery history")
+		}
+	}
+	if len(a.data) > 256 {
+		return nil, errors.New("recovery state too large")
+	}
+	return a, nil
+}

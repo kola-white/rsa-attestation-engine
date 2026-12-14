@@ -36,6 +36,7 @@ type App struct {
 	once        sync.Once
 	maintenance sync.RWMutex
 	lastPrune   time.Time
+	file        FileConfig
 }
 
 func Owns(path string) bool {
@@ -55,7 +56,7 @@ func New(path string, d Dependencies) (*App, error) {
 	if e != nil {
 		return nil, ErrConfig
 	}
-	ready := func(ctx context.Context) bool { return state.Ready(ctx, pa.Genuine) }
+	ready := func(ctx context.Context) bool { return EpochAllowed(f) && state.Ready(ctx, pa.Genuine) }
 	auth, e := ca.New(ca.Config{Origin: f.Origin, Resource: f.Origin + "/mcp", LoginURL: f.LoginURL, Secret: c.oauthSecret, State: state, BrowserAccount: identity.Browser, AccountActive: identity.Active})
 	if e != nil {
 		return nil, ErrConfig
@@ -86,7 +87,7 @@ func New(path string, d Dependencies) (*App, error) {
 	if e != nil {
 		return nil, ErrConfig
 	}
-	a := &App{mux: http.NewServeMux(), origin: f.Origin, state: state, material: material, from: f.RequestFrom, until: f.RequestUntil}
+	a := &App{mux: http.NewServeMux(), origin: f.Origin, state: state, material: material, from: f.RequestFrom, until: f.RequestUntil, file: f}
 	auth.Register(a.mux)
 	transport.Register(a.mux)
 	private.Register(a.mux)
@@ -107,6 +108,11 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	r = r.WithContext(ctx)
+	if !EpochAllowed(a.file) {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "MCP03_RECOVERY_FENCED", 503)
+		return
+	}
 	if r.Host != strings.TrimPrefix(a.origin, "https://") {
 		http.Error(w, "REQUEST_NOT_ALLOWED", 400)
 		return
@@ -136,7 +142,12 @@ func (a *App) Start(ctx context.Context) {
 			defer ticker.Stop()
 			for {
 				job, cancel := context.WithTimeout(ctx, 5*time.Second)
-				_, err := a.state.Prune(job)
+				var err error
+				if EpochAllowed(a.file) {
+					_, err = a.state.Prune(job)
+				} else {
+					err = ErrConfig
+				}
 				cancel()
 				if err == nil {
 					a.maintenance.Lock()

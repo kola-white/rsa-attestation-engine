@@ -86,7 +86,7 @@ func Postgres(t testing.TB) Fixture {
 		t.Fatal(e)
 	}
 	epoch := strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, e = owner.Exec(`UPDATE public.connector_control SET enabled=true,recovery_epoch=$1`, epoch); e != nil {
+	if _, e = owner.Exec(`UPDATE public.connector_control SET enabled=true,installed=true,install_ref='isolated-synthetic-fixture-not-genuine-acceptance',recovery_epoch=$1`, epoch); e != nil {
 		t.Fatal(e)
 	}
 	u.User = url.UserPassword("cvera_api_runtime", "connector_runtime_test")

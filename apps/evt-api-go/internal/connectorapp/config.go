@@ -30,6 +30,7 @@ type FileConfig struct {
 	LoginURL       string    `json:"loginURL"`
 	AllowedOrigins []string  `json:"allowedOrigins"`
 	Epoch          string    `json:"epoch"`
+	FenceFile      string    `json:"fenceFile"`
 	Generation     string    `json:"generation"`
 	StateKey       string    `json:"stateKey"`
 	OAuthSecret    string    `json:"oauthSecret"`
@@ -62,7 +63,7 @@ func privateRead(path string, max int64) ([]byte, error) {
 	f := os.NewFile(uintptr(fd), path)
 	defer f.Close()
 	var st unix.Stat_t
-	if unix.Fstat(fd, &st) != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Mode&0077 != 0 || st.Size > max {
+	if unix.Fstat(fd, &st) != nil || (os.Geteuid() != 0 && st.Uid != uint32(os.Geteuid())) || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Mode&0077 != 0 || st.Size > max {
 		return nil, ErrConfig
 	}
 	b, e := io.ReadAll(io.LimitReader(f, max+1))
@@ -98,6 +99,9 @@ func load(path string) (loaded, error) {
 		if !origin(o) {
 			return loaded{}, ErrConfig
 		}
+	}
+	if !filepath.IsAbs(c.FenceFile) {
+		return loaded{}, ErrConfig
 	}
 	if c.Trust.Anchor.Synthetic || c.Trust.Policy.AllowSynthetic || c.Trust.Anchor.ValidFrom == nil || c.Trust.Anchor.ValidUntil == nil || c.Trust.Policy.Issuer != ec.Issuer || c.Trust.Policy.MinTrustVersion < 1 || c.Trust.Policy.MinStatusVersion < 1 || c.Trust.Policy.Now != 0 || c.Trust.Policy.ExpectedSubject != "" || c.Trust.Credential != "" || c.Trust.Trust != nil || c.Trust.Status != nil {
 		return loaded{}, ErrConfig
@@ -142,4 +146,22 @@ func load(path string) (loaded, error) {
 	}
 	out.signer = k
 	return out, nil
+}
+
+// ControlConfig is available only to the explicit local owner CLI. It uses the
+// same protected-file validation as the application and is never an HTTP DTO.
+func ControlConfig(path string) (FileConfig, []byte, error) {
+	c, e := load(path)
+	if e != nil {
+		return FileConfig{}, nil, e
+	}
+	return c.file, append([]byte(nil), c.stateKey...), nil
+}
+
+// EpochAllowed is a protected fence outside the database. A recovery operation
+// changes it before restoring/reconciling database state, so old processes and
+// old restored readiness rows cannot silently resume connector access.
+func EpochAllowed(c FileConfig) bool {
+	b, e := privateRead(c.FenceFile, 256)
+	return e == nil && strings.TrimSpace(string(b)) == c.Epoch
 }

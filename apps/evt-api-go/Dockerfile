@@ -14,11 +14,13 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /out/evt-api-go \
     ./cmd/server
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/publish-portable ./cmd/publish-portable
+RUN CGO_ENABLED=0 GOOS=linux go build -o /out/mcp03-control ./cmd/mcp03-control
 
 FROM gcr.io/distroless/base-debian12
 WORKDIR /
 COPY --from=build /out/evt-api-go /evt-api-go
 COPY --from=build /out/publish-portable /publish-portable
+COPY --from=build /out/mcp03-control /mcp03-control
 EXPOSE 8080
 USER nonroot:nonroot
 ENTRYPOINT ["/evt-api-go"]

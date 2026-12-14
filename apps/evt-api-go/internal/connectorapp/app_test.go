@@ -52,6 +52,10 @@ func protectedFixture(t *testing.T) (string, FileConfig) {
 	}
 	from, until := time.Now().Add(-time.Hour).Unix(), time.Now().Add(time.Hour).Unix()
 	f := FileConfig{Version: 1, Origin: "https://cvera.invalid", LoginURL: "https://cvera.invalid/login", Epoch: "synthetic-test-epoch", Generation: "synthetic-test-generation", StateKey: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)), OAuthSecret: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32)), ReferenceKey: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{3}, 32)), RequestKeyFile: keyFile, RequestKID: "mcp03-request-test", RequestFrom: time.Now().Add(-time.Hour), RequestUntil: time.Now().Add(time.Hour), StatusURL: "https://public.cvera.invalid/status", Trust: pt.Input{Anchor: pt.Anchor{Issuer: ec.Issuer, KID: "test-root", Key: pt.JWK{Kty: "RSA", N: base64.RawURLEncoding.EncodeToString(root.N.Bytes()), E: "AQAB", KID: "test-root", Alg: "RS256", Use: "sig", Ops: []string{"verify"}}, ValidFrom: &from, ValidUntil: &until}, Policy: pt.Policy{Issuer: ec.Issuer, TrustURI: "https://public.cvera.invalid/trust", AuthorityMode: "CURRENT", MinTrustVersion: 1, MinStatusVersion: 1}}}
+	f.FenceFile = filepath.Join(dir, "epoch-fence")
+	if e = os.WriteFile(f.FenceFile, []byte(f.Epoch+"\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
 	path := filepath.Join(dir, "config.json")
 	writeConfig(t, path, f)
 	return path, f
@@ -99,6 +103,9 @@ func TestComposedApplicationMaintainsGenuineHoldAndExistingAccountBoundary(t *te
 	db := connectortest.Postgres(t)
 	path, f := protectedFixture(t)
 	f.Epoch = db.Epoch
+	if e := os.WriteFile(f.FenceFile, []byte(f.Epoch+"\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
 	writeConfig(t, path, f)
 	if _, e := db.Admin.Exec(`CREATE TABLE public.domain_users(id uuid PRIMARY KEY,kratos_identity_id text UNIQUE,name text,status text);GRANT SELECT ON public.domain_users TO cvera_api_runtime`); e != nil {
 		t.Fatal(e)
@@ -147,5 +154,14 @@ func TestComposedApplicationMaintainsGenuineHoldAndExistingAccountBoundary(t *te
 		if Owns(path) {
 			t.Fatal("connector intercepts existing routes", path)
 		}
+	}
+	if e = os.WriteFile(f.FenceFile, []byte("new-recovery-epoch-unchanged-database\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	r = httptest.NewRequest("GET", f.Origin+"/mcp03/holder", nil)
+	w = httptest.NewRecorder()
+	a.ServeHTTP(w, r)
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "RECOVERY_FENCED") {
+		t.Fatal("old process ignored external recovery fence", w.Code)
 	}
 }

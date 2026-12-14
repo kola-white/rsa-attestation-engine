@@ -13,11 +13,14 @@ END $migration$;
 CREATE TABLE public.connector_control(
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
  enabled boolean NOT NULL DEFAULT false,
+ installed boolean NOT NULL DEFAULT false,
+ install_ref text NOT NULL DEFAULT '' CHECK(length(install_ref)<=256),
+ CHECK(NOT installed OR length(install_ref)>0),
  recovery_epoch text NOT NULL CHECK(recovery_epoch ~ '^[A-Za-z0-9_-]{16,128}$'),
  mode text NOT NULL DEFAULT 'SYNTHETIC' CHECK(mode IN ('SYNTHETIC','GENUINE')),
  genuine_ready boolean NOT NULL DEFAULT false,
  readiness_ref text NOT NULL DEFAULT '' CHECK(length(readiness_ref)<=256),
- CHECK(NOT genuine_ready OR (mode='GENUINE' AND length(readiness_ref)>0)),
+ CHECK(NOT genuine_ready OR (installed AND mode='GENUINE' AND length(readiness_ref)>0)),
  row_limit integer NOT NULL DEFAULT 10000 CHECK(row_limit BETWEEN 1 AND 100000),
  byte_limit bigint NOT NULL DEFAULT 67108864 CHECK(byte_limit BETWEEN 1048576 AND 268435456)
 );
@@ -46,7 +49,7 @@ BEGIN
  IF current_user<>'cvera_data_owner' OR
   (SELECT count(*) FROM pg_class WHERE oid IN ('public.connector_control'::regclass,'public.connector_records'::regclass)
     AND relowner=current_user::regrole AND NOT relrowsecurity AND NOT relforcerowsecurity)<>2
-  OR NOT EXISTS(SELECT 1 FROM public.connector_control WHERE singleton AND enabled AND recovery_epoch=p_epoch)
+  OR NOT EXISTS(SELECT 1 FROM public.connector_control WHERE singleton AND enabled AND installed AND recovery_epoch=p_epoch)
  THEN RAISE EXCEPTION 'connector unavailable' USING ERRCODE='55000'; END IF;
 END $f$;
 
