@@ -14,6 +14,7 @@ files=[
  'interoperability/mcp03/handoff.mjs','interoperability/mcp03/holder-transfer.mjs',
  'interoperability/mcp03/holder-install.mjs',
  'tests/holder-consent.test.mjs','tests/mcp03-handoff.test.mjs','tests/mcp03-holder-transfer.test.mjs',
+ 'tests/fixtures/holder-preview-contract.mjs',
 ]
 with tempfile.TemporaryDirectory(prefix='cvera-mcp03-holder-tests-') as temporary:
  stage=pathlib.Path(temporary);stage.chmod(0o755)
