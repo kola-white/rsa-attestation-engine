@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 const hex = value => createHash("sha256").update(value).digest("hex");
-const hash = value => createHash("sha256").update(value).digest("base64url");
 const ref = value => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 const exact = (value, keys) => value && typeof value === "object" && !Array.isArray(value)
   && Object.keys(value).sort().join() === keys.split(",").sort().join();
@@ -25,9 +24,9 @@ export function enrichPreview(handoff, c, authenticatedPreview) {
     || typeof h.aiClient !== "string" || !h.aiClient || Buffer.byteLength(h.aiClient) > 256
     || c.input.request !== h.signedRequest || c.packet.policy.expectedSubject !== handoff.holderSubject
     || handoff.credentialDigest !== hex(c.input.base.credential)
-    || authenticatedPreview.requestHash !== hash(c.input.request)
-    || authenticatedPreview.credentialFingerprint !== hash(c.input.base.credential)
-    || !ref(authenticatedPreview.id)
+    || authenticatedPreview.requestHash !== hex(c.input.request)
+    || authenticatedPreview.credentialFingerprint !== hex(c.input.base.credential)
+    || typeof authenticatedPreview.id !== "string" || !/^[a-f0-9]{64}$/.test(authenticatedPreview.id)
     || authenticatedPreview.expires !== h.expires
     || authenticatedPreview.verifier !== "cvera-" + handoff.tenant
     || !c.input.verifiers.some(v => isDeepStrictEqual(v, h.verifier)))
@@ -41,12 +40,7 @@ export function enrichPreview(handoff, c, authenticatedPreview) {
   // The full context is visible in the established native plain-text preview;
   // its exact bytes are then bound by the existing human-interaction receipt.
   // Transfer capabilities and raw keys are deliberately absent from the preview.
-  // The independent engine uses base64url hashes; the native interaction
-  // receipt uses hexadecimal. Adapt the view, preserving the engine's ticket
-  // and contract. A release must revalidate this view against a fresh engine
-  // preview before confirming that original engine ticket.
-  return { ...authenticatedPreview,
-    id: Buffer.from(authenticatedPreview.id, "base64url").toString("hex"),
-    credentialFingerprint: hex(c.input.base.credential),
-    requestHash: hex(c.input.request), context: h };
+  // The authenticated application preview already uses canonical hex.
+  // Preserve its ticket and digest bytes exactly; only attach bound context.
+  return { ...authenticatedPreview, context: h };
 }

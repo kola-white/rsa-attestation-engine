@@ -642,3 +642,9 @@ producer checks did not establish the positive integration path. The targeted
 regression now feeds actual producer output through native validation and the
 receipt validator, with no claim that a synthetic receipt proves human consent.
 The issued credential, holder key/vault and retained replay history are preserved.
+
+The MCP-03 handoff adapter consumes these same canonical preview fields and
+preserves them without another representation conversion. Its tenant/transfer
+references and signed-request context commitment retain their separate protocol
+encodings. Actual producer/adapter/native-parser/receipt tests cover this path;
+the existing JavaScript-to-Go workflow test also checks downstream acceptance.

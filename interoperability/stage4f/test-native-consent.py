@@ -36,4 +36,9 @@ with tempfile.TemporaryDirectory(prefix='cvera-holder-preview-') as directory:
     link = root/'linked-preview.json'; link.symlink_to(path)
     result = subprocess.run([str(binary),'validate',str(link),str(receipt)],capture_output=True,text=True,timeout=10)
     assert result.returncode!=0 and not receipt.exists()
-    print(json.dumps(dict(classification='SYNTHETIC_ACTUAL_PRODUCER_NATIVE_PARSER',cases=19,allPass=True,humanConsentObtained=False,claimsPrinted=False)))
+    mcp_path=root/'mcp-preview.json'
+    subprocess.run(['node',str(producer),'--write-mcp',str(mcp_path)],check=True,timeout=30)
+    result=subprocess.run([str(binary),'validate',str(mcp_path),str(receipt)],capture_output=True,text=True,timeout=10)
+    assert result.returncode==0 and not receipt.exists()
+    subprocess.run(['node',str(producer),'--check-receipt',str(mcp_path)],check=True,capture_output=True,timeout=10)
+    print(json.dumps(dict(classification='SYNTHETIC_ACTUAL_PRODUCER_NATIVE_PARSER',cases=20,allPass=True,humanConsentObtained=False,claimsPrinted=False)))
