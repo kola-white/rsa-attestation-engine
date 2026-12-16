@@ -66,7 +66,7 @@ for (const c of fixtures.cases) {
         encoding:"utf8",env:{PATH:process.env.PATH},stdio:["pipe","pipe","pipe"]}));
       assert.deepEqual(cli("preview",configPath,dir+"/preview.json"),{previewWritten:true,authorizationRequired:true});
       const preview = JSON.parse(fs.readFileSync(dir+"/preview.json"));
-      assert.equal(preview.credentialFingerprint,hash(packet.credential));
+      assert.equal(preview.credentialFingerprint,Buffer.from(hash(packet.credential),"base64url").toString("hex"));
       assert.equal(preview.verifier,input.transaction.verifier);
       localCliChecks++;
       const declined=write("declined-native-receipt.json",{

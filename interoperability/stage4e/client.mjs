@@ -74,7 +74,9 @@ export async function preview(c, state, evaluateCredential = bindEvaluator(c.pac
   const m = decodeJwt(c.input.request),
     claims = decodeJwt(c.input.base.credential.slice(0, -1));
   return {
-    id: hash(
+    // Application preview digests are canonical hex; retain the protocol
+    // helper/preimage and explicitly re-encode its original SHA-256 bytes.
+    id: Buffer.from(hash(
       JSON.stringify([
         hash(c.input.request),
         hash(c.input.base.credential),
@@ -82,14 +84,14 @@ export async function preview(c, state, evaluateCredential = bindEvaluator(c.pac
         m.dcql_query,
         m.exp,
       ]),
-    ),
+    ), "base64url").toString("hex"),
     verifier: m.client_id,
     expires: m.exp,
-    credentialFingerprint: hash(c.input.base.credential),
+    credentialFingerprint: Buffer.from(hash(c.input.base.credential), "base64url").toString("hex"),
     claims,
     scope:
       "Entire signed employment credential, including subject and technical identifiers. No selective disclosure.",
-    requestHash: hash(c.input.request),
+    requestHash: Buffer.from(hash(c.input.request), "base64url").toString("hex"),
   };
 }
 // Tickets are trusted holder-local state. Neither caller-provided claims nor old

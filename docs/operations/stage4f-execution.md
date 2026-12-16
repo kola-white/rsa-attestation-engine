@@ -624,3 +624,21 @@ database security scenarios; assertions and security checks are unchanged.
 This checkpoint is engineering evidence. Production migration application,
 genuine lifecycle execution, actual independent adjudication, holder retention
 and verifier interactions remain distinct acceptance requirements.
+
+
+### Canonical application preview digest boundary
+
+Holder-local preview `id`, `credentialFingerprint` and `requestHash` use exactly
+64 lowercase hexadecimal characters. The preview builder explicitly re-encodes
+the existing SHA-256 bytes; the ticket-ID preimage and full credential/request
+byte inputs remain unchanged. Protocol-specific encodings, including JOSE
+`sd_hash`, retain base64url. Strict native and JavaScript consent validation is
+unchanged; encoded digest text must not be rehashed to manufacture another value.
+
+The boundary correction addresses a requirements-propagation miss: the earlier
+preview reused the protocol digest serializer, while native consent required
+canonical application hex. Separate fabricated parser fixtures and declined-only
+producer checks did not establish the positive integration path. The targeted
+regression now feeds actual producer output through native validation and the
+receipt validator, with no claim that a synthetic receipt proves human consent.
+The issued credential, holder key/vault and retained replay history are preserved.
