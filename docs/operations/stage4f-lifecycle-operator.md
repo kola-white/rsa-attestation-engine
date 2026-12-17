@@ -38,6 +38,9 @@ The scanned `/lifecycle-control` release binary is installed root-owned0500 at
 operation directories are root-owned0700; configuration/evidence files are0600.
 Retain its exact release hash, integrated commit and root-owned deployment
 provenance. It is not invoked at API startup and cannot activate MCP03.
+The builder stage limits compiler concurrency and heap pressure for the existing
+host, following the retained prior deployment-time reserve dip. Confirm actual
+reserves during this release; the build setting is not sustained-capacity proof.
 
 `connection.json` contains only the existing private database hostname, database
 `evt`, migration username, verify-full TLS configuration and existing CA path.

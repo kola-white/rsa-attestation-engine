@@ -1,5 +1,8 @@
 FROM golang:1.26.12 AS build
 ENV GOTOOLCHAIN=local
+# Bound compilation pressure on the existing small production host. These
+# variables belong only to the builder stage, not the deployed service.
+ENV GOMAXPROCS=1 GOMEMLIMIT=64MiB GOFLAGS=-p=1
 WORKDIR /src
 
 ARG BUILD_SHA=development
