@@ -178,6 +178,7 @@ jobs:
             /tmp/evt-api-go-ci
           docker cp "${container_id}:/publish-portable" /tmp/cvera-publish-portable-ci
           docker cp "${container_id}:/mcp03-control" /tmp/cvera-mcp03-control-ci
+          docker cp "${container_id}:/lifecycle-control" /tmp/cvera-lifecycle-control-ci
 
           python3 - <<'PYIDENTITY'
           import os
@@ -313,6 +314,17 @@ jobs:
           print("Owner tool targeted fixes verified; remaining advisories require applicability review:", sorted(findings))
           PYSCAN
 
+      - name: Verify owner-only lifecycle runner release security
+        working-directory: apps/evt-api-go
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go version -m /tmp/cvera-lifecycle-control-ci > ../../.ci-evidence/lifecycle-control-build.txt
+          sha256sum /tmp/cvera-lifecycle-control-ci > ../../.ci-evidence/lifecycle-control-hashes.txt
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 \
+            -mode=binary -json /tmp/cvera-lifecycle-control-ci > ../../.ci-evidence/lifecycle-control-vuln.json
+          python3 operations/check-lifecycle-release.py ../../.ci-evidence
+
       - name: Preserve release verification evidence
         uses: actions/upload-artifact@v4
         with:
@@ -325,6 +337,9 @@ jobs:
             .ci-evidence/portable-publication-vuln.json
             .ci-evidence/mcp03-control-build.txt
             .ci-evidence/mcp03-control-vuln.json
+            .ci-evidence/lifecycle-control-build.txt
+            .ci-evidence/lifecycle-control-hashes.txt
+            .ci-evidence/lifecycle-control-vuln.json
           if-no-files-found: error
 
       - name: Create CI evidence manifest
