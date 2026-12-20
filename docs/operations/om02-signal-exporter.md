@@ -1,9 +1,9 @@
 # OM-02 metadata signal adapter
 
 `ops-signal` observes existing native evidence. It does not run backups, change
-schedules, initialize trust, activate a connector, read cloud credentials or send
-network requests. Its output is suitable as the input to the separately governed
-CloudWatch `PutMetricData` transport.
+schedules, initialize trust or activate a connector. Default operation emits
+metadata without credential lookup or network requests. Explicit publishing uses
+the separately installed source-specific AWS SDK profile and exact writer ARN.
 
 Build from `apps/evt-api-go`:
 
@@ -23,11 +23,27 @@ The Linux host can observe its existing memory and disk reserve floors:
 /absolute/protected/path/ops-signal --host-reserves
 ```
 
+After actual owner configuration and secure credential delivery, an installed
+recovery publisher may use:
+
+```sh
+/absolute/protected/path/ops-signal --recovery-health /absolute/protected/path/managed-health.json --publish --profile norstar-ops-recovery --expected-writer-arn arn:aws:iam::ACCOUNT_ID:user/norstar-ops-recovery-writer
+```
+
+The host equivalent uses `--host-reserves`, profile `norstar-ops-host` and the
+exact `norstar-ops-host-writer` ARN. The SDK uses only the installed profile,
+rejects ambient credentials/custom endpoints, pins the official us-west-1 AWS
+endpoints, verifies the source-specific IAM identity and submits once without
+automatic retries. Never supply secrets as flags. A failed or ambiguous
+submission returns the fixed `OPS_METRIC_DELIVERY_UNCONFIRMED` category, not a
+provider error or claimed success. Real authenticated delivery and IAM policy
+acceptance still require actual operational evidence.
+
 The command emits a bounded CloudWatch request with no backup identifiers, paths,
 account records or source errors. It writes only fixed diagnostic categories to
 stderr. An unavailable/unhealthy observation still exits successfully so that a
 transport does not suppress the failure packet. Invalid invocation/output failure
-is nonzero. Never treat exit zero as an operational-health assertion; inspect the
+is nonzero. Explicit publishing is nonzero if delivery is unconfirmed. Never treat exit zero as an operational-health assertion; inspect the
 actual metric state and transport acknowledgement.
 
 | Value | Meaning |
@@ -65,3 +81,21 @@ An emitter cannot detect its own absence. No installed worker, actual AWS delive
 notification receipt, steady-state capacity or OM-02 acceptance is established by
 building or testing this adapter. Release through the applicable review, CI,
 security, provenance and operational closeout before installation.
+
+The Lambda collector source is `apps/evt-api-go/operations/om02/lambda/handler.py`.
+It uses fixed HTTPS sources, disallows redirects, preserves individual failures,
+reads SES account state through its execution role, omits unknown deadlines and
+leaves readiness `UNMONITORED` in HELD mode. It reads no customer records and
+cannot activate Cvera. Weekly-digest invocation remains explicitly held until
+OM-03 prerequisites pass; no MJML template/email send is implemented here.
+
+The source-bound release builder is `operations/om02/build-release.py` (relative
+to `apps/evt-api-go`). It requires a clean checked-out revision and a new output
+directory. It produces only the Python Lambda ZIP, Linux amd64 and Mac arm64
+observer binaries, plus their source revision/toolchain/hash manifest. It reads
+no credentials and uploads/installs nothing. Required CI validates the collector
+and builds these artifacts; an artifact existing is not deployed acceptance.
+
+```sh
+python3 operations/om02/build-release.py --out /absolute/new/release-directory
+```

@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	op "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/opsmonitor"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +31,23 @@ func TestActualBoundaryExportsUnavailableInsteadOfSuppressingIt(t *testing.T) {
 	}
 	if strings.Contains(out.String(), p) || strings.Contains(log.String(), p) {
 		t.Fatal("private path exported")
+	}
+}
+
+func TestActualCommandDeliveryBoundaryDoesNotDropFailureState(t *testing.T) {
+	var out, log bytes.Buffer
+	calls := 0
+	file := filepath.Join(t.TempDir(), "missing-health.json")
+	args := []string{"--recovery-health", file, "--publish", "--profile", "norstar-ops-recovery", "--expected-writer-arn", "arn:aws:iam::123456789012:user/norstar-ops-recovery-writer"}
+	publish := func(_ context.Context, profile, arn string, p op.Packet) error {
+		calls++
+		if profile != "norstar-ops-recovery" || p.MetricData[0].Value != 3 || len(p.MetricData) != 1 {
+			t.Fatal("wrong transport intent")
+		}
+		return nil
+	}
+	if exit := runWithPublisher(args, &out, &log, time.Now(), publish); exit != 0 || calls != 1 || !strings.Contains(out.String(), "OPS_METRICS_ACCEPTED") {
+		t.Fatal(exit, calls, out.String())
 	}
 }
 

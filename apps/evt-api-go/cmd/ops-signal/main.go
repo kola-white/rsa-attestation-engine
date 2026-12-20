@@ -1,9 +1,10 @@
 // ops-signal reads the existing native recovery-health record and emits only
-// bounded CloudWatch datum metadata. It never reads AWS credentials or sends a
-// network request; transport is an independently configured least-privilege task.
+// bounded CloudWatch metadata by default. Explicit --publish uses an installed
+// least-privilege SDK profile after validating the exact machine identity.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -17,13 +18,24 @@ import (
 )
 
 func run(args []string, out, diagnostic io.Writer, now time.Time) int {
+	return runWithPublisher(args, out, diagnostic, now, op.Publish)
+}
+
+func runWithPublisher(args []string, out, diagnostic io.Writer, now time.Time, publish func(context.Context, string, string, op.Packet) error) int {
 	f := flag.NewFlagSet("ops-signal", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	path := f.String("recovery-health", "", "existing absolute protected native health path")
 	host := f.Bool("host-reserves", false, "observe existing Linux host memory and disk floors")
-	if f.Parse(args) != nil || f.NArg() != 0 || (!*host && !filepath.IsAbs(*path)) || (*host && *path != "") {
+	send := f.Bool("publish", false, "explicitly publish through the installed source-specific SDK profile")
+	profile := f.String("profile", "", "approved source-specific profile; never a credential")
+	writer := f.String("expected-writer-arn", "", "exact installed least-privilege writer identity")
+	if f.Parse(args) != nil || f.NArg() != 0 || (!*host && !filepath.IsAbs(*path)) || (*host && *path != "") || (*send && (*profile == "" || *writer == "")) || (!*send && (*profile != "" || *writer != "")) {
 		fmt.Fprintln(diagnostic, "OPS_SIGNAL_ARGUMENTS_INVALID")
 		return 64
+	}
+	var delivery func(op.Packet) error
+	if *send {
+		delivery = func(p op.Packet) error { return publish(context.Background(), *profile, *writer, p) }
 	}
 	if *host {
 		memory := op.Observation{State: op.Unavailable, Reason: "MEMORY_UNAVAILABLE"}
@@ -36,7 +48,7 @@ func run(args []string, out, diagnostic io.Writer, now time.Time) int {
 		if syscall.Statfs("/", &st) == nil && st.Bsize > 0 {
 			disk = op.DiskReserve(uint64(st.Bavail) * uint64(st.Bsize))
 		}
-		return emit(out, diagnostic, now, "NorStar/CveraHost", map[string]op.Observation{"MemoryReserve": memory, "DiskReserve": disk})
+		return emit(out, diagnostic, now, "NorStar/CveraHost", map[string]op.Observation{"MemoryReserve": memory, "DiskReserve": disk}, delivery)
 	}
 	obs := op.Observation{State: op.Unavailable, Reason: "SOURCE_UNAVAILABLE"}
 	st, err := os.Lstat(*path)
@@ -53,16 +65,24 @@ func run(args []string, out, diagnostic io.Writer, now time.Time) int {
 			file.Close()
 		}
 	}
-	return emit(out, diagnostic, now, "NorStar/CveraRecovery", map[string]op.Observation{"Recovery": obs})
+	return emit(out, diagnostic, now, "NorStar/CveraRecovery", map[string]op.Observation{"Recovery": obs}, delivery)
 }
 
-func emit(out, diagnostic io.Writer, now time.Time, namespace string, observations map[string]op.Observation) int {
-	data := []any{}
+func emit(out, diagnostic io.Writer, now time.Time, namespace string, observations map[string]op.Observation, delivery func(op.Packet) error) int {
+	data := []op.Datum{}
 	for signal, obs := range observations {
-		data = append(data, map[string]any{"MetricName": "SignalState", "Dimensions": []any{map[string]string{"Name": "Signal", "Value": signal}}, "Timestamp": now.UTC().Format(time.RFC3339Nano), "Value": int(obs.State), "Unit": "None", "StorageResolution": 60})
+		data = append(data, op.Datum{MetricName: "SignalState", Dimensions: []op.Dimension{{Name: "Signal", Value: signal}}, Timestamp: now.UTC().Format(time.RFC3339Nano), Value: int(obs.State), Unit: "None", StorageResolution: 60})
 		fmt.Fprintln(diagnostic, obs.Reason)
 	}
-	packet := map[string]any{"Namespace": namespace, "MetricData": data}
+	packet := op.Packet{Namespace: namespace, MetricData: data}
+	if delivery != nil {
+		if delivery(packet) != nil {
+			fmt.Fprintln(diagnostic, "OPS_METRIC_DELIVERY_UNCONFIRMED")
+			return 75
+		}
+		fmt.Fprintln(out, packet.AcceptedSummary())
+		return 0
+	}
 	if json.NewEncoder(out).Encode(packet) != nil {
 		return 74
 	}

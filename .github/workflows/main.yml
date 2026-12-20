@@ -74,6 +74,12 @@ jobs:
       - name: Validate bounded recovery controls
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
 
+      - name: Validate metadata-only operational collector
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
+
+      - name: Build source-bound operational monitoring artifacts
+        run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/om02/build-release.py --out .ci-evidence/om02
+
       - name: Validate offline MCP-03 distribution boundaries
         run: PYTHONDONTWRITEBYTECODE=1 python3 distribution/mcp03/test_package.py
 
