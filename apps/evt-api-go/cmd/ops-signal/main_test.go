@@ -61,7 +61,12 @@ func TestInsecureSymlinkAndMalformedSourceRemainUnavailable(t *testing.T) {
 			if kind == "public" {
 				mode = 0644
 			}
-			if err := os.WriteFile(p, []byte(`{"secret":"must-not-be-exported"}`), mode); err != nil {
+			now := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+			raw := `{"healthy":true,"observed_at":"2026-12-20T03:00:00Z","age_seconds":1,"ciphertext_integrity":true,"id":"must-not-be-exported","classification":"production"}`
+			if kind == "malformed" {
+				raw = `{"secret":"must-not-be-exported"}`
+			}
+			if err := os.WriteFile(p, []byte(raw), mode); err != nil {
 				t.Fatal(err)
 			}
 			if kind == "symlink" {
@@ -72,7 +77,7 @@ func TestInsecureSymlinkAndMalformedSourceRemainUnavailable(t *testing.T) {
 				p = q
 			}
 			var out, log bytes.Buffer
-			if run([]string{"--recovery-health", p}, &out, &log, time.Now()) != 0 || !strings.Contains(out.String(), `"Value":3`) || strings.Contains(out.String()+log.String(), "must-not-be-exported") {
+			if run([]string{"--recovery-health", p}, &out, &log, now) != 0 || !strings.Contains(out.String(), `"Value":3`) || strings.Contains(out.String()+log.String(), "must-not-be-exported") {
 				t.Fatal(out.String())
 			}
 		})
