@@ -45,7 +45,9 @@ def probe(signal):
                 return UNAVAILABLE
             if age < 0:
                 return UNAVAILABLE
-            if age > 300:
+            # Static CDN content age is not the age of this availability probe.
+            # Dynamic health responses still require fresh origin observations.
+            if age > 300 and signal != "Website":
                 return STALE
             if signal == "Website":
                 return HEALTHY
