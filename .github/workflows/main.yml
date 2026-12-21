@@ -24,10 +24,20 @@ jobs:
           --health-retries 20
     outputs:
       evidence_date: ${{ steps.ci_evidence_metadata.outputs.evidence_date }}
+      api_required: ${{ steps.deployment_impact.outputs.api_required }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine production API impact
+        id: deployment_impact
+        if: ${{ github.event_name == 'push' }}
+        env:
+          IMPACT_BASE_SHA: ${{ github.event.before }}
+        run: python3 apps/evt-api-go/operations/om02/api-deployment-impact.py
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -76,6 +86,16 @@ jobs:
 
       - name: Validate metadata-only operational collector
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
+
+      - name: Verify weekly report compilation and production deployment boundary
+        run: |
+          npm ci --ignore-scripts --prefix apps/evt-api-go/operations/om02/report-build
+          node apps/evt-api-go/operations/om02/report-build/build.mjs --check
+          audit_status=0
+          npm audit --json --prefix apps/evt-api-go/operations/om02/report-build > .ci-evidence/om03-build-audit.json || audit_status=$?
+          test "$audit_status" -le 1
+          python3 apps/evt-api-go/operations/om02/report-build/check-audit.py .ci-evidence/om03-build-audit.json
+          python3 apps/evt-api-go/operations/om02/test_api_deployment_impact.py
 
       - name: Build source-bound operational monitoring artifacts
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/om02/build-release.py --out .ci-evidence/om02
@@ -415,7 +435,7 @@ jobs:
   deploy:
     name: Deploy exact validated revision
     needs: test
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.api_required == 'true' }}
     runs-on: ubuntu-latest
 
     steps:

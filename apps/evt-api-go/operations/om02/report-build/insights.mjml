@@ -1,0 +1,71 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>Cvera Operational Insights</mj-title>
+    <mj-preview>@@PREHEADER@@</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Arial, Helvetica, sans-serif" />
+      <mj-text color="#243047" font-size="16px" line-height="26px" padding="0 0 16px" />
+      <mj-section padding="24px 32px" />
+      <mj-column padding="0" />
+      <mj-class name="eyebrow" font-size="12px" font-weight="700" letter-spacing="2px" color="#7A3EA1" />
+      <mj-class name="heading" font-size="22px" font-weight="700" line-height="30px" color="#20283B" padding="0 0 18px" />
+      <mj-class name="muted" font-size="13px" line-height="21px" color="#586279" />
+    </mj-attributes>
+    <mj-style>
+      h1,h2,h3,p { margin:0; } .insight p { margin:0 0 14px; }
+      .action { border-top:1px solid #E7E2ED;padding:16px 0; }
+      .action strong { color:#20283B; } .label { font-size:12px;letter-spacing:1px;font-weight:bold; }
+      @media only screen and (max-width:480px) { .mobile-pad > table > tbody > tr > td { padding-left:20px !important;padding-right:20px !important; } }
+    </mj-style>
+  </mj-head>
+  <mj-body width="680px" background-color="#F4F2F7">
+    <mj-section padding="32px 32px 20px" css-class="mobile-pad"><mj-column>
+      <mj-text font-size="29px" font-weight="700" color="#7A3EA1" padding="0 0 6px">Cvera<span style="color:#586279;font-weight:400;font-size:14px"> / OPERATIONS</span></mj-text>
+      <mj-text mj-class="muted" padding="0">NorStar Systems LLC · Founder briefing</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#7A3EA1" padding="30px 32px" css-class="mobile-pad"><mj-column>
+      <mj-text color="#FFFFFF" font-size="30px" line-height="38px" font-weight="700" padding="0 0 12px"><h1 style="font-size:30px;line-height:38px">Operational Insights</h1></mj-text>
+      <mj-text color="#FFFFFF" font-size="14px" line-height="23px" padding="0">@@PERIOD@@</mj-text>
+      <mj-text color="#FFFFFF" font-size="13px" padding="10px 0 0">@@MODE@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">01 / EXECUTIVE OVERVIEW</mj-text>
+      <mj-text mj-class="heading">@@HEADLINE@@</mj-text>
+      <mj-text css-class="insight" padding="0">@@OVERVIEW@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#F0EAF5" padding="22px 24px 6px" css-class="mobile-pad">
+      <mj-column width="33.33%" padding="0 8px 16px"><mj-text mj-class="muted" padding="0 0 4px">Technical services</mj-text><mj-text font-size="25px" font-weight="700" color="#7A3EA1" padding="0">@@TECH_CARD@@</mj-text></mj-column>
+      <mj-column width="33.33%" padding="0 8px 16px"><mj-text mj-class="muted" padding="0 0 4px">Recovery signal</mj-text><mj-text font-size="25px" font-weight="700" color="#7A3EA1" padding="0">@@RECOVERY_CARD@@</mj-text></mj-column>
+      <mj-column width="33.33%" padding="0 8px 16px"><mj-text mj-class="muted" padding="0 0 4px">Deadline actions</mj-text><mj-text font-size="25px" font-weight="700" color="#7A3EA1" padding="0">@@ACTION_CARD@@</mj-text></mj-column>
+    </mj-section>
+    <mj-section background-color="#FFFFFF" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">02 / OPERATIONAL HEALTH AT A GLANCE</mj-text>
+      <mj-table font-family="Arial, Helvetica, sans-serif" font-size="14px" line-height="22px" cellpadding="0" padding="0">@@HEALTH_ROWS@@</mj-table>
+      <mj-text mj-class="muted" padding="16px 0 0">Latest monitored states, not an uptime guarantee. Unknown and held states are never counted as healthy.</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" padding-top="8px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">03 / OPERATIONAL INSIGHTS</mj-text>
+      <mj-text css-class="insight" padding="0">@@INSIGHTS@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" padding-top="8px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">04 / SECURITY AND TRUST CONTINUITY</mj-text>
+      <mj-text css-class="insight" padding="0">@@SECURITY@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" padding-top="8px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">05 / RECOVERY AND INFRASTRUCTURE RESERVES</mj-text>
+      <mj-text css-class="insight" padding="0">@@RECOVERY@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" padding-top="8px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">06 / COST AND RESOURCE GOVERNANCE</mj-text>
+      <mj-text css-class="insight" padding="0">@@COST@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section background-color="#FFFFFF" padding-top="8px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="eyebrow" padding="0 0 10px">07 / UPCOMING DEADLINES AND REQUIRED ACTIONS</mj-text>
+      <mj-text padding="0">@@ACTIONS@@</mj-text>
+    </mj-column></mj-section>
+    <mj-section padding="24px 32px 36px" css-class="mobile-pad"><mj-column>
+      <mj-text mj-class="muted" padding="0 0 10px">@@METHOD@@</mj-text>
+      <mj-text mj-class="muted" padding="0">Private operational metadata · No customer or credential content<br />Cvera is operated by NorStar Systems LLC. Founder-operated, best-effort response.</mj-text>
+    </mj-column></mj-section>
+  </mj-body>
+</mjml>

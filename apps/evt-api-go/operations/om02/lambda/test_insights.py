@@ -1,0 +1,120 @@
+from datetime import datetime, timedelta, timezone
+import json
+import unittest
+from unittest.mock import Mock, patch
+import insights as i
+
+NOW = datetime(2026, 12, 21, 18, 35, tzinfo=timezone.utc)
+ENV = {"BROKER_VALID_UNTIL_UTC": "2026-12-17T17:09:32Z", "PUBLISHER_VALID_UNTIL_UTC": "2026-12-16T17:45:00Z", "ISSUER_VALID_UNTIL_UTC": "2027-01-05T15:10:59.940584Z"}
+
+
+def point(value=0, when=NOW):
+    return {"Timestamp": when, "Minimum": value, "Maximum": value, "SampleCount": 30}
+
+
+def snapshot():
+    return {"observed_at": NOW.isoformat(), "signals": {s: {"recent": [point(4 if s == "MCPReadiness" else 0)]} for s in i.SIGNALS}, "budget": None}
+
+
+class InsightsTests(unittest.TestCase):
+    def test_missing_malformed_and_old_never_healthy(self):
+        for p in ({}, point(0, NOW - timedelta(seconds=301)), point(0, NOW + timedelta(seconds=1)), point(True), point(float('nan')), dict(point(), Maximum=1), dict(point(), Maximum=-1)):
+            self.assertNotEqual(i.state(p, NOW), "Healthy")
+        self.assertEqual(i.state(point(), NOW), "Healthy")
+        self.assertEqual(i.state(dict(point(), Maximum=1), NOW), "Mixed")
+
+    def test_availability_not_commercial_or_security_all_clear(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        self.assertEqual(r["technical"], 3)
+        self.assertIn("No technical-availability intervention", r["overview"][0])
+        self.assertIn("does not establish commercial readiness", r["overview"][1])
+        self.assertTrue(any("Expired" in line for line in r["security"]))
+        self.assertTrue(any("absence of security incidents" in line for line in r["security"]))
+
+    def test_expiry_instants_timezone_and_machine_controls(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        due = {a["due"] for a in r["actions"]}
+        self.assertIn(i.stamp(i.WRITER_ROTATION), due)
+        self.assertIn(i.stamp(i.WRITER_EXPIRY), due)
+        exact = dict(ENV, ISSUER_VALID_UNTIL_UTC=NOW.isoformat())
+        self.assertTrue(any("Issuer signing key" in a["text"] and "OVERDUE" in a["text"] for a in i.analyse(snapshot(), exact, NOW)["actions"]))
+        offset = dict(ENV, ISSUER_VALID_UNTIL_UTC="2026-12-21T10:35:00-08:00")
+        self.assertTrue(any("Issuer signing key" in a["text"] and "OVERDUE" in a["text"] for a in i.analyse(snapshot(), offset, NOW)["actions"]))
+
+    def test_no_trend_from_partial_history(self):
+        d = snapshot(); d["signals"]["API"]["history"] = [point(1, NOW - timedelta(hours=2))]
+        r = i.analyse(d, ENV, NOW)
+        self.assertIn("incomplete", r["insights"][0])
+        self.assertTrue(any("not support an uptime percentage" in s for s in r["insights"]))
+
+    def test_complete_comparable_observations_support_bounded_change(self):
+        d = snapshot(); end = NOW.replace(minute=0)
+        for signal in i.SIGNALS:
+            d["signals"][signal]["history"] = [point(0, end - timedelta(hours=h)) for h in range(1, 337)]
+        d["signals"]["API"]["history"][0]["Maximum"] = 1
+        r = i.analyse(d, ENV, NOW)
+        self.assertTrue(any("changed from 0 to 1" in s for s in r["insights"]))
+        self.assertTrue(any("not incident duration" in s for s in r["insights"]))
+
+    def test_unknown_recovery_requires_action_even_if_api_healthy(self):
+        d = snapshot(); del d["signals"]["Recovery"]
+        r = i.analyse(d, ENV, NOW)
+        self.assertEqual(r["recovery_state"], "Unknown")
+        self.assertTrue(any("Reconcile recovery/reserve" in a["text"] for a in r["actions"]))
+
+    def test_budget_unknown_stale_and_over_limit(self):
+        d = snapshot()
+        self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
+        d["budget"] = {"LastUpdatedTime": NOW, "CalculatedSpend": {"ActualSpend": {"Amount": "7", "Unit": "USD"}}}
+        r = i.analyse(d, ENV, NOW)
+        self.assertTrue(any("Reconcile account-wide" in a["text"] for a in r["actions"]))
+        self.assertTrue(any("forecast unknown" in s for s in r["cost"]))
+        d["budget"]["LastUpdatedTime"] = NOW - timedelta(days=3)
+        self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
+
+    def test_stale_snapshot_rejected(self):
+        d = snapshot(); d["observed_at"] = (NOW - timedelta(minutes=6)).isoformat()
+        with self.assertRaises(ValueError): i.analyse(d, ENV, NOW)
+
+    def test_fixed_metadata_read_boundary_no_customer_fields(self):
+        cw, budgets = Mock(), Mock()
+        cw.get_metric_statistics.return_value = {"Datapoints": [dict(point(), private="must-not-leave")]}
+        budgets.describe_budget.return_value = {"Budget": {"BudgetName": i.BUDGET, "CalculatedSpend": {}, "LastUpdatedTime": NOW, "private": "must-not-leave"}}
+        result = i.gather(cw, budgets, NOW)
+        self.assertEqual(cw.get_metric_statistics.call_count, 16)
+        budgets.describe_budget.assert_called_once_with(AccountId=i.ACCOUNT, BudgetName=i.BUDGET)
+        self.assertNotIn("must-not-leave", str(result))
+        self.assertEqual({c.kwargs["Namespace"] for c in cw.get_metric_statistics.call_args_list}, set(i.SIGNALS.values()))
+
+    def test_html_plaintext_equivalence_escape_and_size(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        r["overview"].append('<img src="https://invalid">&')
+        html, text = i.render(r, preview=True)
+        self.assertIn('&lt;img', html)
+        self.assertIn('<img', text)
+        for label in ("Executive Overview", "Operational Insights", "Security and Trust Continuity", "Cost and Resource Governance"):
+            self.assertIn(label, text)
+        self.assertIn("PREVIEW", html)
+        self.assertNotIn("@@", html)
+        self.assertLess(len(html.encode()), 95000)
+        self.assertIn("13 Jan 2027, 01:00:00 UTC", text)
+        self.assertIn("20 Jan 2027, 01:00:00 UTC", text)
+
+    def test_one_send_exact_recipient_and_no_auto_retry(self):
+        cw, budgets, ses, sns = Mock(), Mock(), Mock(), Mock()
+        ses.send_email.return_value = {"MessageId": "synthetic"}
+        with patch.object(i, "gather", return_value=snapshot()):
+            result = i.deliver(cw, budgets, ses, sns, ENV, NOW)
+        self.assertEqual(result["status"], "REPORT_ACCEPTED_BY_SES")
+        self.assertEqual(ses.send_email.call_args.kwargs["Destination"], {"ToAddresses": ["admin@cvera.app"]})
+        ses.send_email.assert_called_once(); sns.publish.assert_not_called()
+        ses.reset_mock(); ses.send_email.side_effect = RuntimeError("private provider content")
+        with patch.object(i, "gather", return_value=snapshot()), self.assertRaisesRegex(RuntimeError, "REPORT_DELIVERY_UNCONFIRMED"):
+            i.deliver(cw, budgets, ses, sns, ENV, NOW)
+        ses.send_email.assert_called_once(); sns.publish.assert_called_once()
+        self.assertNotIn("private provider", str(sns.publish.call_args))
+        self.assertEqual(sns.publish.call_args.kwargs["TopicArn"], i.TOPIC)
+
+
+if __name__ == "__main__":
+    unittest.main()

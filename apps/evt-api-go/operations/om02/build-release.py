@@ -11,6 +11,7 @@ import zipfile
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
+    parser.add_argument("--lambda-only", action="store_true", help="Leave accepted, unchanged source exporters alone")
     args = parser.parse_args()
     out = Path(args.out).resolve()
     root = Path(__file__).resolve().parents[4]
@@ -24,16 +25,16 @@ def main():
     if out.exists() and any(out.iterdir()):
         raise SystemExit("Use a new empty release directory; preserve prior artifacts")
     out.mkdir(parents=True, exist_ok=True)
-    handler_path = "apps/evt-api-go/operations/om02/lambda/handler.py"
-    handler = subprocess.check_output(["git", "show", source + ":" + handler_path], cwd=root)
     archive = out / "norstar-ops-lambda.zip"
     if archive.exists():
         raise SystemExit("Preserve existing release artifacts instead of overwriting")
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
-        info = zipfile.ZipInfo("handler.py", (2026, 1, 1, 0, 0, 0))
-        info.external_attr = 0o644 << 16
-        bundle.writestr(info, handler)
-    for platform, arch in [("linux", "amd64"), ("darwin", "arm64")]:
+        for name in ("handler.py", "insights.py", "insights.html"):
+            data = subprocess.check_output(["git", "show", source + ":apps/evt-api-go/operations/om02/lambda/" + name], cwd=root)
+            info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            info.external_attr = 0o644 << 16
+            bundle.writestr(info, data)
+    for platform, arch in ([] if args.lambda_only else [("linux", "amd64"), ("darwin", "arm64")]):
         target = out / ("ops-signal-" + platform + "-" + arch)
         if target.exists():
             raise SystemExit("Preserve existing release artifacts instead of overwriting")
@@ -41,7 +42,7 @@ def main():
                        cwd=root / "apps/evt-api-go", check=True,
                        env=dict(toolchain_env, GOOS=platform, GOARCH=arch, CGO_ENABLED="0"))
     manifest = {"source_revision": source, "lambda_runtime": "python3.13",
-                "lambda_handler": "handler.lambda_handler", "weekly_reporting": "HELD_OM03",
+                "lambda_handler": "handler.lambda_handler", "weekly_reporting": "EXPLICIT_RUNTIME_ENABLEMENT_REQUIRED",
                 "go_version": go_version,
                 "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in sorted(out.iterdir()) if p.is_file()}}
