@@ -120,6 +120,36 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(handler.probe("http://private.example"), 3)
         self.assertIsNone(handler.NoRedirect().redirect_request(None, None, 302, "", {}, "http://private.example"))
 
+    def test_static_cdn_age_is_not_probe_staleness(self):
+        class Response:
+            status = 200
+            # Actual Vercel production response observed during integration.
+            headers = {"Age": "4906", "X-Vercel-Cache": "HIT"}
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self, size):
+                raise AssertionError("Cached health bodies must not bypass age checks")
+        response = Response()
+        opener = SimpleNamespace(open=lambda *args, **kwargs: response)
+        with patch.object(handler.urllib.request, "build_opener", return_value=opener):
+            self.assertEqual(handler.probe("Website"), handler.HEALTHY)
+            for signal in ("API", "Auth", "MCPReadiness"):
+                self.assertEqual(handler.probe(signal), handler.STALE)
+            for age in ("invalid", "-1"):
+                response.headers = {"Age": age}
+                for signal in handler.URLS:
+                    self.assertEqual(handler.probe(signal), handler.UNAVAILABLE)
+            response.headers = {"Age": "4906"}
+            response.status = 503
+            self.assertEqual(handler.probe("Website"), handler.UNHEALTHY)
+
+    def test_static_website_transport_failure_is_not_healthy(self):
+        def fail(*args, **kwargs):
+            raise handler.ssl.SSLError("synthetic TLS failure")
+        opener = SimpleNamespace(open=fail)
+        with patch.object(handler.urllib.request, "build_opener", return_value=opener):
+            self.assertEqual(handler.probe("Website"), handler.UNAVAILABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -83,6 +83,10 @@ building or testing this adapter. Release through the applicable review, CI,
 security, provenance and operational closeout before installation.
 
 The Lambda collector source is `apps/evt-api-go/operations/om02/lambda/handler.py`.
+Website availability measures a successful fixed HTTPS response; the CDN's cached
+static content age does not make that newly performed observation stale. Dynamic
+API, authentication and readiness health responses retain their 300-second
+response-age checks. Missing metric observations remain independently alarmed.
 It uses fixed HTTPS sources, disallows redirects, preserves individual failures,
 reads SES account state through its execution role, omits unknown deadlines and
 leaves readiness `UNMONITORED` in HELD mode. It reads no customer records and
