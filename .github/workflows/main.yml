@@ -80,6 +80,12 @@ jobs:
       - name: Build source-bound operational monitoring artifacts
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/om02/build-release.py --out .ci-evidence/om02
 
+      - name: Verify operational exporter release security
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 \
+            -mode=binary -json .ci-evidence/om02/ops-signal-linux-amd64 > .ci-evidence/om02-security.json
+          python3 apps/evt-api-go/operations/om02/check-release-security.py .ci-evidence/om02 .ci-evidence/om02-security.json
+
       - name: Validate offline MCP-03 distribution boundaries
         run: PYTHONDONTWRITEBYTECODE=1 python3 distribution/mcp03/test_package.py
 
@@ -346,6 +352,8 @@ jobs:
             .ci-evidence/lifecycle-control-build.txt
             .ci-evidence/lifecycle-control-hashes.txt
             .ci-evidence/lifecycle-control-vuln.json
+            .ci-evidence/om02/
+            .ci-evidence/om02-security.json
           if-no-files-found: error
 
       - name: Create CI evidence manifest

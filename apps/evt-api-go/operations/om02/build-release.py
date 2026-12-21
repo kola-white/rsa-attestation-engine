@@ -17,6 +17,10 @@ def main():
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     if subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=root).returncode:
         raise SystemExit("Build requires an unchanged checked-out source revision")
+    toolchain_env = dict(os.environ, GOTOOLCHAIN="go1.26.12")
+    go_version = subprocess.check_output(["go", "version"], env=toolchain_env, text=True).strip()
+    if go_version.split()[2] != "go1.26.12":
+        raise SystemExit("Monitoring release requires the accepted Go 1.26.12 toolchain")
     if out.exists() and any(out.iterdir()):
         raise SystemExit("Use a new empty release directory; preserve prior artifacts")
     out.mkdir(parents=True, exist_ok=True)
@@ -35,10 +39,10 @@ def main():
             raise SystemExit("Preserve existing release artifacts instead of overwriting")
         subprocess.run(["go", "build", "-trimpath", "-o", str(target), "./cmd/ops-signal"],
                        cwd=root / "apps/evt-api-go", check=True,
-                       env=dict(os.environ, GOOS=platform, GOARCH=arch, CGO_ENABLED="0"))
+                       env=dict(toolchain_env, GOOS=platform, GOARCH=arch, CGO_ENABLED="0"))
     manifest = {"source_revision": source, "lambda_runtime": "python3.13",
                 "lambda_handler": "handler.lambda_handler", "weekly_reporting": "HELD_OM03",
-                "go_version": subprocess.check_output(["go", "version"], text=True).strip(),
+                "go_version": go_version,
                 "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in sorted(out.iterdir()) if p.is_file()}}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

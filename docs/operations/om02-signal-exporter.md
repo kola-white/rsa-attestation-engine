@@ -95,6 +95,8 @@ directory. It produces only the Python Lambda ZIP, Linux amd64 and Mac arm64
 observer binaries, plus their source revision/toolchain/hash manifest. It reads
 no credentials and uploads/installs nothing. Required CI validates the collector
 and builds these artifacts; an artifact existing is not deployed acceptance.
+The builder explicitly selects the accepted Go 1.26.12 toolchain for both targets
+and records that toolchain; the operator's default Go installation is not used.
 
 ```sh
 python3 operations/om02/build-release.py --out /absolute/new/release-directory
