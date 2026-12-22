@@ -46,6 +46,7 @@ class InsightsTests(unittest.TestCase):
         r = i.analyse(d, ENV, NOW)
         self.assertIn("incomplete", r["insights"][0])
         self.assertTrue(any("not support an uptime percentage" in s for s in r["insights"]))
+        self.assertIn("coverage is unknown, not zero", i.analyse(snapshot(), ENV, NOW)["insights"][1])
 
     def test_complete_comparable_observations_support_bounded_change(self):
         d = snapshot(); end = NOW.replace(minute=0)
@@ -61,6 +62,7 @@ class InsightsTests(unittest.TestCase):
         r = i.analyse(d, ENV, NOW)
         self.assertEqual(r["recovery_state"], "Unknown")
         self.assertTrue(any("Reconcile recovery/reserve" in a["text"] for a in r["actions"]))
+        self.assertTrue(any("protection is not confirmed" in s for s in r["overview"]))
 
     def test_budget_unknown_stale_and_over_limit(self):
         d = snapshot()
@@ -68,6 +70,7 @@ class InsightsTests(unittest.TestCase):
         d["budget"] = {"LastUpdatedTime": NOW, "CalculatedSpend": {"ActualSpend": {"Amount": "7", "Unit": "USD"}}}
         r = i.analyse(d, ENV, NOW)
         self.assertTrue(any("Reconcile account-wide" in a["text"] for a in r["actions"]))
+        self.assertTrue(any("spending has reached" in s for s in r["overview"]))
         self.assertTrue(any("forecast unknown" in s for s in r["cost"]))
         d["budget"]["LastUpdatedTime"] = NOW - timedelta(days=3)
         self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))

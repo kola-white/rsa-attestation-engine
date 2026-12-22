@@ -133,8 +133,9 @@ def analyse(data, env, now):
         status = state(latest, now)
         current = history(observed.get("history", []), end - timedelta(days=7), end)
         previous = history(observed.get("history", []), end - timedelta(days=14), end - timedelta(days=7))
-        rows.append({"signal": signal, "label": LABELS[signal], "state": status, "hours": current["hours"]})
-        coverage.append(current["hours"])
+        rows.append({"signal": signal, "label": LABELS[signal], "state": status, "hours": current["hours"] if "history" in observed else None})
+        if "history" in observed:
+            coverage.append(current["hours"])
         if current["hours"] == previous["hours"] == 168:
             delta = current["exception_hours"] - previous["exception_hours"]
             if delta:
@@ -167,7 +168,10 @@ def analyse(data, env, now):
     overview.append("Commercial activation remains subject to trust, authority and marketplace prerequisites; technical availability does not establish commercial readiness.")
     comparable = all(history(data.get("signals", {}).get(s, {}).get("history", []), end - timedelta(days=14), end - timedelta(days=7))["hours"] == 168 and r["hours"] == 168 for s, r in zip(SIGNALS, rows))
     insights = changes[:4] or (["No change in the count of hourly buckets containing non-healthy states was observed across the complete comparable windows. This does not prove uninterrupted service."] if comparable else ["No complete week-over-week trend conclusion is available: comparable monitoring history is incomplete. Missing history is not evidence of an incident or of uninterrupted service."])
-    insights.append(f"Observed hourly coverage this week ranges from {min(coverage)}/168 to {max(coverage)}/168 across the eight signals. Hourly aggregates can conceal short gaps and do not support an uptime percentage.")
+    if coverage:
+        insights.append(f"Observed hourly coverage this week ranges from {min(coverage)}/168 to {max(coverage)}/168 across {len(coverage)} of eight queried signal histories. Any unavailable history remains unknown. Hourly aggregates can conceal short gaps and do not support an uptime percentage.")
+    else:
+        insights.append("Historical observations are unavailable in this snapshot; weekly coverage is unknown, not zero. Hourly aggregates, when available, do not support an uptime percentage.")
     if status["SESAccount"] != "Healthy":
         insights.append("The transactional email account signal is not healthy. Account eligibility or its observation needs reconciliation; inbox delivery cannot be assumed.")
         actions.append({"due": now, "text": "Reconcile SES account eligibility or missing email-account monitoring evidence through the existing supported diagnostics.", "owner": "Codex; Nicholas Whitehouse accountable"})
@@ -177,6 +181,7 @@ def analyse(data, env, now):
         recovery = ["Recovery and both reserve signals are healthy in their recent observations. The existing recovery age limit is 900 seconds; reserve floors remain 256 MiB available memory and 3 GiB free disk. No intervention is indicated by these observations."]
     else:
         recovery = [f"Recovery is {status['Recovery'].lower()}; memory reserve is {status['MemoryReserve'].lower()}; disk reserve is {status['DiskReserve'].lower()}. Investigate the affected control and hold operations that require it. A reachable API does not compensate for unavailable recovery or inadequate reserves."]
+        overview.append("Recovery or infrastructure protection is not confirmed healthy. Reachable services do not justify production operations that depend on those safeguards.")
         actions.append({"due": now, "text": "Reconcile recovery/reserve exceptions against authoritative source observations before dependent production mutations.", "owner": "Codex; Nicholas Whitehouse accountable"})
     cost = ["Incremental monitoring ceiling: $7/month. Approved bounded planning estimate: up to $2.50/month; this is an estimate, independent of promotional credits. Reserved Lambda concurrency remains a deployment safeguard, not a spending cap."]
     budget = data.get("budget")
@@ -198,13 +203,17 @@ def analyse(data, env, now):
             amounts.append(f"{label} ${amount:.2f}"); over = over or amount >= 7
         cost.append(f"Provider account-wide month-to-date budget: {', '.join(amounts)}; updated {utc(updated)}. This includes non-monitoring costs and provider reporting lag; incremental monitoring expenditure cannot be isolated from this figure.")
         if over:
+            overview.append("Account-wide spending has reached the $7 review threshold. Reconcile monitoring attribution before additional metered activity; the budget is not an automatic spending stop.")
             actions.append({"due": now, "text": "Reconcile account-wide actual/forecast spending and monitoring attribution against the $7 incremental ceiling before additional metered activity.", "owner": "Nicholas Whitehouse / Codex"})
     except (AttributeError, KeyError, TypeError, ValueError, InvalidOperation):
         cost.append("Current budget data is unavailable, stale or invalid. No zero-spend or affordability conclusion is inferred; reconcile the existing AWS budget before additional cost commitments.")
     cost.append("Actual alerts at $5, $6 and $7 and forecast $7 are notifications, not hard expenditure limits. Sparse SES reputation data is not an all-clear; existing exception monitoring remains authoritative.")
     actions.sort(key=lambda a: a["due"])
+    intervention = any(a["due"] <= now + timedelta(days=7) for a in actions)
+    if active:
+        overview.append("Current or approaching authority deadlines need action before dependent workflows. The date-led actions identify the accountable owner and exact recorded validity limits.")
     return {"now": now, "start": end - timedelta(days=7), "end": end, "rows": rows,
-            "headline": "Services available. Continuity needs attention." if technical == 3 and active else ("Review the exceptions before relying on service." if technical != 3 else "Technical observations are healthy; preserve the operating gates."),
+            "headline": "Services available. Operating safeguards need attention." if technical == 3 and intervention else ("Review the exceptions before relying on service." if technical != 3 else "Technical observations are healthy; preserve the operating gates."),
             "overview": overview, "insights": insights, "security": security, "recovery": recovery, "cost": cost,
             "actions": actions, "technical": technical, "recovery_state": status["Recovery"], "active_actions": sum(a["due"] <= now + timedelta(days=7) for a in actions)}
 
@@ -241,7 +250,8 @@ def render(report, preview=False):
 def deliver(cw, budgets, ses, sns, env, now):
     """One SES attempt. Uncertain result alerts independently; never auto-resend."""
     try:
-        html, text = render(analyse(gather(cw, budgets, now), env, now))
+        observations = gather(cw, budgets, now)
+        html, text = render(analyse(observations, env, now))
         result = ses.send_email(FromEmailAddress="Cvera Operations <" + SENDER + ">",
             Destination={"ToAddresses": [RECIPIENT]},
             Content={"Simple": {"Subject": {"Data": "Cvera Operational Insights | " + now.strftime("%d %b %Y"), "Charset": "UTF-8"},
@@ -255,5 +265,9 @@ def deliver(cw, budgets, ses, sns, env, now):
         except Exception:
             raise RuntimeError("REPORT_DELIVERY_AND_EXCEPTION_UNCONFIRMED") from None
         raise RuntimeError("REPORT_DELIVERY_UNCONFIRMED") from None
-    print(json.dumps({"status": "REPORT_ACCEPTED_BY_SES", "message_id": result["MessageId"], "recipient": RECIPIENT}))
-    return {"status": "REPORT_ACCEPTED_BY_SES", "message_id": result["MessageId"]}
+    accepted = {"status": "REPORT_ACCEPTED_BY_SES", "message_id": result["MessageId"],
+                "recent_sources_observed": sum("recent" in s for s in observations["signals"].values()),
+                "history_sources_observed": sum("history" in s for s in observations["signals"].values()),
+                "budget_observed": observations["budget"] is not None}
+    print(json.dumps(accepted))
+    return accepted
