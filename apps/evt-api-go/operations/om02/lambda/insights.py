@@ -230,7 +230,7 @@ def render(report, preview=False):
     method = "Deterministic interpretation of allowlisted CloudWatch operational metadata and the existing AWS budget. No AI inference. Dates shown in UTC; delivery Monday 07:00 America/Los_Angeles. Recent states expire after 300 seconds. No causal, compliance, adoption or security-incident conclusion is implied."
     action_lines = [f"{utc(a['due'])} — {a['text']} Owner: {a['owner']}." for a in report["actions"]]
     values = {"PREHEADER": report["headline"], "PERIOD": period, "MODE": mode, "HEADLINE": report["headline"],
-              "TECH_CARD": f"{report['technical']} / 3", "RECOVERY_CARD": report["recovery_state"], "ACTION_CARD": str(report["active_actions"]), "METHOD": method}
+              "TECH_CARD": f"{report['technical']} / 3", "RECOVERY_CARD": report["recovery_state"], "ACTION_CARD": str(len(report["actions"])), "METHOD": method}
     encoded = {k: escape(v) for k, v in values.items()}
     for token, key in (("OVERVIEW", "overview"), ("INSIGHTS", "insights"), ("SECURITY", "security"), ("RECOVERY", "recovery"), ("COST", "cost")):
         encoded[token] = paragraphs(report[key])
