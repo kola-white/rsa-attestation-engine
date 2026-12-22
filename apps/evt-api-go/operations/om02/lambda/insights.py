@@ -160,12 +160,12 @@ def analyse(data, env, now):
     security.append("Validity dates are configured operational metadata, not a fresh adjudication of issuer authority. This report does not inspect private evidence or establish the absence of security incidents.")
     held = status["MCPReadiness"] == "Held / unmonitored"
     security.append("MCP-03 is reported held / unmonitored; activation remains gated." if held else "Connector readiness signal: " + status["MCPReadiness"] + ". A health signal alone never authorizes commercial activation.")
+    deadline_attention = any(a["due"] <= now + timedelta(days=7) for a in actions)
     if technical == 3:
         overview = ["The API, authentication service and public website have healthy recent observations. No technical-availability intervention is indicated by those observations."]
     else:
         overview = [f"Only {technical} of 3 technical services have a healthy recent observation. Review the affected service or missing monitoring evidence before relying on availability."]
         actions.append({"due": now, "text": "Reconcile affected technical services or missing monitoring evidence; no availability conclusion is supported for an unknown state.", "owner": "Codex; Nicholas Whitehouse accountable"})
-    active = [a for a in actions if a["due"] <= now + timedelta(days=7)]
     overview.append("Commercial activation remains subject to trust, authority and marketplace prerequisites; technical availability does not establish commercial readiness.")
     comparable = all(history(data.get("signals", {}).get(s, {}).get("history", []), end - timedelta(days=14), end - timedelta(days=7))["hours"] == 168 and r["hours"] == 168 for s, r in zip(SIGNALS, rows))
     insights = changes[:4] or (["No change in the count of hourly buckets containing non-healthy states was observed across the complete comparable windows. This does not prove uninterrupted service."] if comparable else ["No complete week-over-week trend conclusion is available: comparable monitoring history is incomplete. Missing history is not evidence of an incident or of uninterrupted service."])
@@ -208,15 +208,15 @@ def analyse(data, env, now):
             except (TypeError, ValueError):
                 cost.append("Budget configuration edit time is invalid or unknown; spending freshness is not inferred from it.")
         if over:
-            overview.append("Account-wide spending has reached the $7 review threshold. Reconcile monitoring attribution before additional metered activity; the budget is not an automatic spending stop.")
+            overview.append("Account-wide actual or forecast spending meets the $7 review threshold. Reconcile monitoring attribution before additional metered activity; the budget is not an automatic spending stop.")
             actions.append({"due": now, "text": "Reconcile account-wide actual/forecast spending and monitoring attribution against the $7 incremental ceiling before additional metered activity.", "owner": "Nicholas Whitehouse / Codex"})
     except (AttributeError, KeyError, TypeError, ValueError, InvalidOperation):
         cost.append("Current budget data is unavailable or invalid. No zero-spend or affordability conclusion is inferred; reconcile the existing AWS budget before additional cost commitments.")
     cost.append("Actual alerts at $5, $6 and $7 and forecast $7 are notifications, not hard expenditure limits. Sparse SES reputation data is not an all-clear; existing exception monitoring remains authoritative.")
     actions.sort(key=lambda a: a["due"])
     intervention = any(a["due"] <= now + timedelta(days=7) for a in actions)
-    if active:
-        overview.append("Current or approaching authority deadlines need action before dependent workflows. The date-led actions identify the accountable owner and exact recorded validity limits.")
+    if deadline_attention:
+        overview.append("Current or approaching authority or credential-maintenance deadlines need action before dependent workflows. The date-led actions identify the accountable owner and exact recorded validity limits.")
     return {"now": now, "start": end - timedelta(days=7), "end": end, "rows": rows,
             "headline": "Services available. Operating safeguards need attention." if technical == 3 and intervention else ("Review the exceptions before relying on service." if technical != 3 else "Technical observations are healthy; preserve the operating gates."),
             "overview": overview, "insights": insights, "security": security, "recovery": recovery, "cost": cost,

@@ -70,7 +70,7 @@ class InsightsTests(unittest.TestCase):
         d["budget"] = {"LastUpdatedTime": NOW, "CalculatedSpend": {"ActualSpend": {"Amount": "7", "Unit": "USD"}}}
         r = i.analyse(d, ENV, NOW)
         self.assertTrue(any("Reconcile account-wide" in a["text"] for a in r["actions"]))
-        self.assertTrue(any("spending has reached" in s for s in r["overview"]))
+        self.assertTrue(any("actual or forecast spending meets" in s for s in r["overview"]))
         self.assertTrue(any("forecast unknown" in s for s in r["cost"]))
         d["budget"]["LastUpdatedTime"] = NOW - timedelta(days=3)
         cost = i.analyse(d, ENV, NOW)["cost"]
@@ -83,6 +83,20 @@ class InsightsTests(unittest.TestCase):
         r = i.analyse(snapshot(), ENV, NOW)
         self.assertTrue(any("Published trust/status" in line and "Expired" in line for line in r["security"]))
         self.assertTrue(any("Published trust/status" in a["text"] and a["due"] == i.stamp(ENV["TRUST_STATUS_VALID_UNTIL_UTC"]) for a in r["actions"]))
+
+    def test_forecast_trigger_is_not_reported_as_actual_spend(self):
+        d = snapshot(); d["budget"] = {"CalculatedSpend": {"ActualSpend": {"Amount": "1", "Unit": "USD"}, "ForecastedSpend": {"Amount": "7", "Unit": "USD"}}}
+        r = i.analyse(d, ENV, NOW)
+        self.assertTrue(any("actual $1.00, forecast $7.00" in s for s in r["cost"]))
+        self.assertTrue(any("actual or forecast" in s for s in r["overview"]))
+        self.assertFalse(any("spending has reached" in s for s in r["overview"]))
+
+    def test_technical_exception_does_not_invent_an_authority_deadline(self):
+        d = snapshot(); del d["signals"]["API"]
+        future = {k: "2027-01-30T00:00:00Z" for k in ENV}
+        r = i.analyse(d, future, NOW)
+        self.assertFalse(any("deadlines need action" in s for s in r["overview"]))
+        self.assertTrue(any("technical services" in s for s in r["overview"]))
 
     def test_stale_snapshot_rejected(self):
         d = snapshot(); d["observed_at"] = (NOW - timedelta(minutes=6)).isoformat()
