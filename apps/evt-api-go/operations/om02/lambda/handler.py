@@ -120,8 +120,9 @@ def collect(cw, ses, env, now, observe=probe):
 
 def lambda_handler(event, context):
     if event == {"action": "weekly_digest"}:
-        return {"status": "HELD_OM03_NOT_ENABLED"}
-    if event != {"action": "collect"}:
+        if os.environ.get("OM03_REPORTING_ENABLED") != "true":
+            return {"status": "HELD_OM03_NOT_ENABLED"}
+    elif event != {"action": "collect"}:
         raise RuntimeError("OPS_EVENT_NOT_ALLOWED")
     # Managed Lambda SDK, authenticated by the execution role only. These
     # explicit official endpoints prevent configured endpoint redirection.
@@ -131,4 +132,10 @@ def lambda_handler(event, context):
                            connect_timeout=1, read_timeout=1)
     cw = boto3.client("cloudwatch", endpoint_url="https://monitoring.us-west-1.amazonaws.com", config=configuration)
     ses = boto3.client("sesv2", endpoint_url="https://email.us-west-1.amazonaws.com", config=configuration)
+    if event == {"action": "weekly_digest"}:
+        from insights import deliver
+        budgets = boto3.client("budgets", endpoint_url="https://budgets.amazonaws.com",
+                               config=configuration.merge(Config(region_name="us-east-1")))
+        sns = boto3.client("sns", endpoint_url="https://sns.us-west-1.amazonaws.com", config=configuration)
+        return deliver(cw, budgets, ses, sns, os.environ, datetime.now(timezone.utc))
     return collect(cw, ses, os.environ, datetime.now(timezone.utc))
