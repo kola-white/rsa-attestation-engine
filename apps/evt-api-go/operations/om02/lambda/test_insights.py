@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import insights as i
 
 NOW = datetime(2026, 12, 21, 18, 35, tzinfo=timezone.utc)
-ENV = {"BROKER_VALID_UNTIL_UTC": "2026-12-17T17:09:32Z", "PUBLISHER_VALID_UNTIL_UTC": "2026-12-16T17:45:00Z", "ISSUER_VALID_UNTIL_UTC": "2027-01-05T15:10:59.940584Z"}
+ENV = {"BROKER_VALID_UNTIL_UTC": "2026-12-17T17:09:32Z", "PUBLISHER_VALID_UNTIL_UTC": "2026-12-16T17:45:00Z", "TRUST_STATUS_VALID_UNTIL_UTC": "2026-12-17T05:32:41Z", "ISSUER_VALID_UNTIL_UTC": "2027-01-05T15:10:59.940584Z"}
 
 
 def point(value=0, when=NOW):
@@ -27,9 +27,22 @@ class InsightsTests(unittest.TestCase):
         r = i.analyse(snapshot(), ENV, NOW)
         self.assertEqual(r["technical"], 3)
         self.assertIn("No technical-availability intervention", r["overview"][0])
-        self.assertIn("does not establish commercial readiness", r["overview"][1])
+        self.assertTrue(any("does not establish commercial readiness" in s for s in r["overview"]))
         self.assertTrue(any("Expired" in line for line in r["security"]))
         self.assertTrue(any("absence of security incidents" in line for line in r["security"]))
+
+    def test_combined_expired_prerequisites_explain_external_path_hold(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        self.assertTrue(any("usable external presentation path" in s for s in r["overview"]))
+        valid = dict(ENV, TRUST_STATUS_VALID_UNTIL_UTC="2027-01-30T00:00:00Z")
+        self.assertFalse(any("have all passed" in s for s in i.analyse(snapshot(), valid, NOW)["overview"]))
+
+    def test_actions_are_specific_and_preserve_key_history(self):
+        actions = i.analyse(snapshot(), ENV, NOW)["actions"]
+        self.assertTrue(any("bounded mechanism" in a["text"] for a in actions))
+        self.assertTrue(any("publisher authentication and operating coverage" in a["text"] for a in actions))
+        self.assertTrue(any("refresh authenticated trust/status" in a["text"] for a in actions))
+        self.assertTrue(any("Do not reset installed trust or extend key validity" in a["text"] for a in actions))
 
     def test_expiry_instants_timezone_and_machine_controls(self):
         r = i.analyse(snapshot(), ENV, NOW)
@@ -64,16 +77,39 @@ class InsightsTests(unittest.TestCase):
         self.assertTrue(any("Reconcile recovery/reserve" in a["text"] for a in r["actions"]))
         self.assertTrue(any("protection is not confirmed" in s for s in r["overview"]))
 
-    def test_budget_unknown_stale_and_over_limit(self):
+    def test_budget_unknown_configuration_age_and_over_limit(self):
         d = snapshot()
         self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
         d["budget"] = {"LastUpdatedTime": NOW, "CalculatedSpend": {"ActualSpend": {"Amount": "7", "Unit": "USD"}}}
         r = i.analyse(d, ENV, NOW)
         self.assertTrue(any("Reconcile account-wide" in a["text"] for a in r["actions"]))
-        self.assertTrue(any("spending has reached" in s for s in r["overview"]))
+        self.assertTrue(any("actual or forecast spending meets" in s for s in r["overview"]))
         self.assertTrue(any("forecast unknown" in s for s in r["cost"]))
         d["budget"]["LastUpdatedTime"] = NOW - timedelta(days=3)
-        self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
+        cost = i.analyse(d, ENV, NOW)["cost"]
+        self.assertTrue(any("actual $7.00" in s for s in cost))
+        self.assertTrue(any("not the spending refresh time" in s for s in cost))
+        self.assertTrue(any("underlying cost-refresh time is not provided" in s for s in cost))
+        self.assertFalse(any("No zero-spend" in s for s in cost))
+
+    def test_trust_status_expiry_is_separate_from_publisher_auth(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        self.assertTrue(any("Published trust/status" in line and "Expired" in line for line in r["security"]))
+        self.assertTrue(any("Published trust/status" in a["text"] and a["due"] == i.stamp(ENV["TRUST_STATUS_VALID_UNTIL_UTC"]) for a in r["actions"]))
+
+    def test_forecast_trigger_is_not_reported_as_actual_spend(self):
+        d = snapshot(); d["budget"] = {"CalculatedSpend": {"ActualSpend": {"Amount": "1", "Unit": "USD"}, "ForecastedSpend": {"Amount": "7", "Unit": "USD"}}}
+        r = i.analyse(d, ENV, NOW)
+        self.assertTrue(any("actual $1.00, forecast $7.00" in s for s in r["cost"]))
+        self.assertTrue(any("actual or forecast" in s for s in r["overview"]))
+        self.assertFalse(any("spending has reached" in s for s in r["overview"]))
+
+    def test_technical_exception_does_not_invent_an_authority_deadline(self):
+        d = snapshot(); del d["signals"]["API"]
+        future = {k: "2027-01-30T00:00:00Z" for k in ENV}
+        r = i.analyse(d, future, NOW)
+        self.assertFalse(any("deadlines need action" in s for s in r["overview"]))
+        self.assertTrue(any("technical services" in s for s in r["overview"]))
 
     def test_stale_snapshot_rejected(self):
         d = snapshot(); d["observed_at"] = (NOW - timedelta(minutes=6)).isoformat()
