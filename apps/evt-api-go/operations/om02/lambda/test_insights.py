@@ -27,9 +27,22 @@ class InsightsTests(unittest.TestCase):
         r = i.analyse(snapshot(), ENV, NOW)
         self.assertEqual(r["technical"], 3)
         self.assertIn("No technical-availability intervention", r["overview"][0])
-        self.assertIn("does not establish commercial readiness", r["overview"][1])
+        self.assertTrue(any("does not establish commercial readiness" in s for s in r["overview"]))
         self.assertTrue(any("Expired" in line for line in r["security"]))
         self.assertTrue(any("absence of security incidents" in line for line in r["security"]))
+
+    def test_combined_expired_prerequisites_explain_external_path_hold(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        self.assertTrue(any("usable external presentation path" in s for s in r["overview"]))
+        valid = dict(ENV, TRUST_STATUS_VALID_UNTIL_UTC="2027-01-30T00:00:00Z")
+        self.assertFalse(any("have all passed" in s for s in i.analyse(snapshot(), valid, NOW)["overview"]))
+
+    def test_actions_are_specific_and_preserve_key_history(self):
+        actions = i.analyse(snapshot(), ENV, NOW)["actions"]
+        self.assertTrue(any("bounded mechanism" in a["text"] for a in actions))
+        self.assertTrue(any("publisher authentication and operating coverage" in a["text"] for a in actions))
+        self.assertTrue(any("refresh authenticated trust/status" in a["text"] for a in actions))
+        self.assertTrue(any("Do not reset installed trust or extend key validity" in a["text"] for a in actions))
 
     def test_expiry_instants_timezone_and_machine_controls(self):
         r = i.analyse(snapshot(), ENV, NOW)

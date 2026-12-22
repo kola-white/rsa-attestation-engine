@@ -26,6 +26,12 @@ DEADLINES = (("Broker authority", "BROKER_VALID_UNTIL_UTC", 24),
              ("Publisher authentication", "PUBLISHER_VALID_UNTIL_UTC", 72),
              ("Published trust/status", "TRUST_STATUS_VALID_UNTIL_UTC", 72),
              ("Issuer signing key", "ISSUER_VALID_UNTIL_UTC", 24 * 7))
+DIRECTIVES = {
+    "Broker authority": "Restore the existing request-broker authorization through its approved bounded mechanism before relying on the external request path; do not extend privileged access indefinitely.",
+    "Publisher authentication": "Restore sustainable least-privilege publisher authentication and operating coverage before relying on unattended trust/status refresh.",
+    "Published trust/status": "After publisher and issuer authority pass, refresh authenticated trust/status through the approved publication workflow and verify freshness. Preserve historical verification records.",
+    "Issuer signing key": "Complete the governed signing-key and pinned trust-anchor transition before expiry, verifying continuity and historical verification. Do not reset installed trust or extend key validity.",
+}
 # Existing immutable writer boundary and accepted rotation control, not new authority.
 WRITER_ROTATION = "2027-01-13T01:00:00Z"
 WRITER_EXPIRY = "2027-01-20T01:00:00Z"
@@ -143,13 +149,15 @@ def analyse(data, env, now):
                 changes.append(f"{LABELS[signal]}: hourly buckets containing non-healthy states changed from {previous['exception_hours']} to {current['exception_hours']}. This is an observed change, not incident duration or a causal finding.")
     status = {r["signal"]: r["state"] for r in rows}
     technical = sum(status[s] == "Healthy" for s in ("API", "Auth", "Website"))
-    actions, security = [], []
+    actions, security, expired = [], [], set()
     for label, key, warning in DEADLINES:
         try:
             until = stamp(env[key]); hours = (until - now).total_seconds() / 3600
             security.append(f"{label}: configured validity ends {utc(until)}. " + ("Expired; dependent operations remain held." if hours <= 0 else f"Approximately {hours / 24:.1f} days remain."))
+            if hours <= 0:
+                expired.add(label)
             if hours <= warning or label == "Issuer signing key":
-                actions.append({"due": until, "text": f"{'OVERDUE — ' if hours <= 0 else ''}{label}: establish current legitimate authority or complete the safe key/trust transition before dependent operations. Preserve retained verification history.", "owner": "Nicholas Whitehouse; Codex executes through approved channels"})
+                actions.append({"due": until, "text": f"{'OVERDUE — ' if hours <= 0 else ''}{label}: {DIRECTIVES[label]}", "owner": "Nicholas Whitehouse; Codex executes through approved channels"})
         except (KeyError, TypeError, ValueError):
             security.append(f"{label}: expiry unknown; eligibility cannot be inferred.")
             actions.append({"due": now, "text": f"Establish authoritative {label.lower()} validity; keep dependent operations held.", "owner": "Nicholas Whitehouse / Codex"})
@@ -166,6 +174,8 @@ def analyse(data, env, now):
     else:
         overview = [f"Only {technical} of 3 technical services have a healthy recent observation. Review the affected service or missing monitoring evidence before relying on availability."]
         actions.append({"due": now, "text": "Reconcile affected technical services or missing monitoring evidence; no availability conclusion is supported for an unknown state.", "owner": "Codex; Nicholas Whitehouse accountable"})
+    if {"Broker authority", "Publisher authentication", "Published trust/status"} <= expired:
+        overview.append("Configured broker and publisher authorization deadlines and the published trust/status deadline have all passed. Reachable services therefore do not establish a usable external presentation path. Keep connector activation held until these operating prerequisites are reconciled and current validity is re-established.")
     overview.append("Commercial activation remains subject to trust, authority and marketplace prerequisites; technical availability does not establish commercial readiness.")
     comparable = all(history(data.get("signals", {}).get(s, {}).get("history", []), end - timedelta(days=14), end - timedelta(days=7))["hours"] == 168 and r["hours"] == 168 for s, r in zip(SIGNALS, rows))
     insights = changes[:4] or (["No change in the count of hourly buckets containing non-healthy states was observed across the complete comparable windows. This does not prove uninterrupted service."] if comparable else ["No complete week-over-week trend conclusion is available: comparable monitoring history is incomplete. Missing history is not evidence of an incident or of uninterrupted service."])
