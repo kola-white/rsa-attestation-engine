@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mjml from 'mjml';
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major !== 24 || minor < 15) throw new Error('Report compilation requires the accepted Node 24.15+ toolchain');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, 'insights.mjml'), 'utf8');
 const result = await mjml(source, { validationLevel: 'strict', fonts: {}, minify: false });

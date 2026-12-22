@@ -87,6 +87,11 @@ jobs:
       - name: Validate metadata-only operational collector
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
 
+      - name: Set up supported report compiler Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+
       - name: Verify weekly report compilation and production deployment boundary
         run: |
           npm ci --ignore-scripts --prefix apps/evt-api-go/operations/om02/report-build
@@ -96,6 +101,11 @@ jobs:
           test "$audit_status" -le 1
           python3 apps/evt-api-go/operations/om02/report-build/check-audit.py .ci-evidence/om03-build-audit.json
           python3 apps/evt-api-go/operations/om02/test_api_deployment_impact.py
+
+      - name: Restore accepted Node for existing integration checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
       - name: Build source-bound operational monitoring artifacts
         run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/om02/build-release.py --out .ci-evidence/om02
