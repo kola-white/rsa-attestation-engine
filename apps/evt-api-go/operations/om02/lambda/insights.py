@@ -24,6 +24,7 @@ COLOURS = {"Healthy": "#256344", "Unhealthy": "#A12E36", "Stale": "#875000",
            "Unavailable": "#875000", "Held / unmonitored": "#586279", "Unknown": "#586279", "Mixed": "#875000"}
 DEADLINES = (("Broker authority", "BROKER_VALID_UNTIL_UTC", 24),
              ("Publisher authentication", "PUBLISHER_VALID_UNTIL_UTC", 72),
+             ("Published trust/status", "TRUST_STATUS_VALID_UNTIL_UTC", 72),
              ("Issuer signing key", "ISSUER_VALID_UNTIL_UTC", 24 * 7))
 # Existing immutable writer boundary and accepted rotation control, not new authority.
 WRITER_ROTATION = "2027-01-13T01:00:00Z"
@@ -186,10 +187,6 @@ def analyse(data, env, now):
     cost = ["Incremental monitoring ceiling: $7/month. Approved bounded planning estimate: up to $2.50/month; this is an estimate, independent of promotional credits. Reserved Lambda concurrency remains a deployment safeguard, not a spending cap."]
     budget = data.get("budget")
     try:
-        updated = stamp(budget["LastUpdatedTime"])
-        age = (now - updated).total_seconds()
-        if age < 0 or age > 172800:
-            raise ValueError("stale budget")
         spend = budget["CalculatedSpend"]
         amounts = []
         over = False
@@ -201,12 +198,20 @@ def analyse(data, env, now):
             if item["Unit"] != "USD" or not amount.is_finite() or amount < 0:
                 raise ValueError("budget amount")
             amounts.append(f"{label} ${amount:.2f}"); over = over or amount >= 7
-        cost.append(f"Provider account-wide month-to-date budget: {', '.join(amounts)}; updated {utc(updated)}. This includes non-monitoring costs and provider reporting lag; incremental monitoring expenditure cannot be isolated from this figure.")
+        cost.append(f"Provider account-wide month-to-date budget: {', '.join(amounts)}; retrieved for this report at {utc(now)}. The underlying cost-refresh time is not provided. This includes non-monitoring costs and provider reporting lag; incremental monitoring expenditure cannot be isolated from this figure.")
+        if budget.get("LastUpdatedTime") is not None:
+            try:
+                edited = stamp(budget["LastUpdatedTime"])
+                if edited > now:
+                    raise ValueError("future edit time")
+                cost.append(f"Budget configuration last edited {utc(edited)}; this is not the spending refresh time.")
+            except (TypeError, ValueError):
+                cost.append("Budget configuration edit time is invalid or unknown; spending freshness is not inferred from it.")
         if over:
             overview.append("Account-wide spending has reached the $7 review threshold. Reconcile monitoring attribution before additional metered activity; the budget is not an automatic spending stop.")
             actions.append({"due": now, "text": "Reconcile account-wide actual/forecast spending and monitoring attribution against the $7 incremental ceiling before additional metered activity.", "owner": "Nicholas Whitehouse / Codex"})
     except (AttributeError, KeyError, TypeError, ValueError, InvalidOperation):
-        cost.append("Current budget data is unavailable, stale or invalid. No zero-spend or affordability conclusion is inferred; reconcile the existing AWS budget before additional cost commitments.")
+        cost.append("Current budget data is unavailable or invalid. No zero-spend or affordability conclusion is inferred; reconcile the existing AWS budget before additional cost commitments.")
     cost.append("Actual alerts at $5, $6 and $7 and forecast $7 are notifications, not hard expenditure limits. Sparse SES reputation data is not an all-clear; existing exception monitoring remains authoritative.")
     actions.sort(key=lambda a: a["due"])
     intervention = any(a["due"] <= now + timedelta(days=7) for a in actions)

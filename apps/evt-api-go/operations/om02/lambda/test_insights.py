@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import insights as i
 
 NOW = datetime(2026, 12, 21, 18, 35, tzinfo=timezone.utc)
-ENV = {"BROKER_VALID_UNTIL_UTC": "2026-12-17T17:09:32Z", "PUBLISHER_VALID_UNTIL_UTC": "2026-12-16T17:45:00Z", "ISSUER_VALID_UNTIL_UTC": "2027-01-05T15:10:59.940584Z"}
+ENV = {"BROKER_VALID_UNTIL_UTC": "2026-12-17T17:09:32Z", "PUBLISHER_VALID_UNTIL_UTC": "2026-12-16T17:45:00Z", "TRUST_STATUS_VALID_UNTIL_UTC": "2026-12-17T05:32:41Z", "ISSUER_VALID_UNTIL_UTC": "2027-01-05T15:10:59.940584Z"}
 
 
 def point(value=0, when=NOW):
@@ -64,7 +64,7 @@ class InsightsTests(unittest.TestCase):
         self.assertTrue(any("Reconcile recovery/reserve" in a["text"] for a in r["actions"]))
         self.assertTrue(any("protection is not confirmed" in s for s in r["overview"]))
 
-    def test_budget_unknown_stale_and_over_limit(self):
+    def test_budget_unknown_configuration_age_and_over_limit(self):
         d = snapshot()
         self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
         d["budget"] = {"LastUpdatedTime": NOW, "CalculatedSpend": {"ActualSpend": {"Amount": "7", "Unit": "USD"}}}
@@ -73,7 +73,16 @@ class InsightsTests(unittest.TestCase):
         self.assertTrue(any("spending has reached" in s for s in r["overview"]))
         self.assertTrue(any("forecast unknown" in s for s in r["cost"]))
         d["budget"]["LastUpdatedTime"] = NOW - timedelta(days=3)
-        self.assertTrue(any("No zero-spend" in s for s in i.analyse(d, ENV, NOW)["cost"]))
+        cost = i.analyse(d, ENV, NOW)["cost"]
+        self.assertTrue(any("actual $7.00" in s for s in cost))
+        self.assertTrue(any("not the spending refresh time" in s for s in cost))
+        self.assertTrue(any("underlying cost-refresh time is not provided" in s for s in cost))
+        self.assertFalse(any("No zero-spend" in s for s in cost))
+
+    def test_trust_status_expiry_is_separate_from_publisher_auth(self):
+        r = i.analyse(snapshot(), ENV, NOW)
+        self.assertTrue(any("Published trust/status" in line and "Expired" in line for line in r["security"]))
+        self.assertTrue(any("Published trust/status" in a["text"] and a["due"] == i.stamp(ENV["TRUST_STATUS_VALID_UNTIL_UTC"]) for a in r["actions"]))
 
     def test_stale_snapshot_rejected(self):
         d = snapshot(); d["observed_at"] = (NOW - timedelta(minutes=6)).isoformat()
