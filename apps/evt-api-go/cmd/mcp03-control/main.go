@@ -120,6 +120,11 @@ func run(ctx context.Context, args []string) (string, error) {
 	if e != nil {
 		return "", ctl.ErrIntent
 	}
+	if args[0] == "validate-config" {
+		// Existing strict native consumer only; no DB access, state installation,
+		// publication, activation, issuance or historical-state initialization.
+		return "PROTECTED_CONFIG_STRUCTURALLY_VALID_NOT_ACTIVATED", nil
+	}
 	if args[0] == "prepare-recovery" {
 		next, plan, e := ctl.PrepareRecovery(c)
 		if e != nil {

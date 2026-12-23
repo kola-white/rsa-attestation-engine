@@ -20,6 +20,12 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(impact.requires_api(paths))
         self.assertTrue(impact.requires_api(paths + ['apps/evt-api-go/main.go']))
 
+    def test_standalone_tools_skip_but_shared_trust_and_dependencies_deploy(self):
+        paths=['apps/evt-api-go/cmd/publish-portable/admission.go','apps/evt-api-go/cmd/mcp03-control/main.go']
+        self.assertFalse(impact.requires_api(paths))
+        for shared in ('apps/evt-api-go/internal/portabletrust/state.go','apps/evt-api-go/internal/connectorapp/config.go','apps/evt-api-go/go.mod','apps/evt-api-go/Dockerfile'):
+            self.assertTrue(impact.requires_api(paths+[shared]))
+
 
 if __name__ == "__main__":
     unittest.main()

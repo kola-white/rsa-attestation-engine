@@ -13,7 +13,10 @@ def requires_api(paths):
     operational_only = {".github/workflows/main.yml",
                         "apps/evt-api-go/operations/managed-recovery.py",
                         "apps/evt-api-go/operations/test_managed_recovery.py"}
-    return not paths or any(not (p.startswith("apps/evt-api-go/operations/om02/") or p in operational_only) for p in paths)
+    # These standalone main packages are not importable by the API. Shared Go
+    # libraries, dependency/build inputs and unknown paths still require it.
+    owner_tools = ("apps/evt-api-go/cmd/publish-portable/", "apps/evt-api-go/cmd/mcp03-control/")
+    return not paths or any(not (p.startswith("apps/evt-api-go/operations/om02/") or p.startswith(owner_tools) or p in operational_only) for p in paths)
 
 
 def main():
