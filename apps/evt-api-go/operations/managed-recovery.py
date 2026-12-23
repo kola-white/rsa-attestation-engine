@@ -127,7 +127,10 @@ def encryption(recipient):
 
 def stop(proc):
     if proc is not None and proc.poll() is None:
-        os.killpg(proc.pid, signal.SIGTERM)
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -201,6 +204,10 @@ def dump_stream(access, folder, database, role, recipient, deadline):
     finally:
         stop(helper)
         stop(cipher)
+        if helper is not None:
+            for stream in (helper.stdin, helper.stdout):
+                if stream is not None:
+                    stream.close()
         for fd in (read_fd, hold):
             if fd is not None:
                 os.close(fd)
@@ -227,6 +234,8 @@ def pipe_stream(folder, name, command, recipient, deadline):
     finally:
         stop(producer)
         stop(cipher)
+        if producer is not None and producer.stdout is not None:
+            producer.stdout.close()
 
 
 def complete(folder, parts, begin, mode):
