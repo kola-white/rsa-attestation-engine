@@ -10,7 +10,10 @@ import subprocess
 
 
 def requires_api(paths):
-    return not paths or any(not (p.startswith("apps/evt-api-go/operations/om02/") or p == ".github/workflows/main.yml") for p in paths)
+    operational_only = {".github/workflows/main.yml",
+                        "apps/evt-api-go/operations/managed-recovery.py",
+                        "apps/evt-api-go/operations/test_managed_recovery.py"}
+    return not paths or any(not (p.startswith("apps/evt-api-go/operations/om02/") or p in operational_only) for p in paths)
 
 
 def main():
