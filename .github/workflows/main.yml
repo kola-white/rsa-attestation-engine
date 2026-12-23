@@ -87,7 +87,9 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_managed_recovery.py
 
       - name: Validate metadata-only operational collector
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/om02/test_recovery_health_transport.py
 
       - name: Set up supported report compiler Node
         uses: actions/setup-node@v4
@@ -369,6 +371,26 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 \
             -mode=binary -json /tmp/cvera-lifecycle-control-ci > ../../.ci-evidence/lifecycle-control-vuln.json
           python3 operations/check-lifecycle-release.py ../../.ci-evidence
+
+      - name: Package exact validated standalone continuity tools
+        run: |
+          mkdir -p .ci-evidence/continuity-tools
+          cp /tmp/cvera-publish-portable-ci .ci-evidence/continuity-tools/publish-portable
+          cp /tmp/cvera-mcp03-control-ci .ci-evidence/continuity-tools/mcp03-control
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          root=pathlib.Path('.ci-evidence/continuity-tools')
+          manifest={'source_commit':os.environ['GITHUB_SHA'],'run_id':os.environ['GITHUB_RUN_ID'],'target':'linux/amd64','toolchain':'go1.26.12','binaries':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.iterdir())}}
+          (root/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
+          PY
+
+      - name: Retain standalone continuity tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: cvera-continuity-tools-${{ github.sha }}
+          path: .ci-evidence/continuity-tools/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Preserve release verification evidence
         uses: actions/upload-artifact@v4
