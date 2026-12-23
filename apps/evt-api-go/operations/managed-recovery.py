@@ -134,8 +134,35 @@ def stop(proc):
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             proc.wait(timeout=5)
+
+
+def stop_helper(proc):
+    # Give the credential helper a chance to remove its private passfile: stop
+    # only its native dump child first, rather than terminating the helper and
+    # bypassing its cleanup defer. No arbitrary process or command is invoked.
+    if proc is not None and proc.poll() is None:
+        listing = subprocess.run(['/bin/ps', '-axo', 'pid=,ppid=,comm='], capture_output=True, text=True, timeout=5)
+        if listing.returncode == 0:
+            for line in listing.stdout.splitlines():
+                fields = line.strip().split(None, 2)
+                if len(fields) == 3 and fields[1] == str(proc.pid) and pathlib.Path(fields[2]).name == 'pg_dump':
+                    pid = int(fields[0])
+                    try:
+                        if os.getpgid(pid) == proc.pid:
+                            os.kill(pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            # Failure still records review-required, never passfile-cleanup
+            # success. Existing private helper operation files require review.
+            stop(proc)
 
 
 def finish_stream(partial, final, producer_status, cipher_status):
@@ -202,7 +229,7 @@ def dump_stream(access, folder, database, role, recipient, deadline):
         value.update({'database': database, 'started_at': started.isoformat(), 'ended_at': now().isoformat()})
         return name, value
     finally:
-        stop(helper)
+        stop_helper(helper)
         stop(cipher)
         if helper is not None:
             for stream in (helper.stdin, helper.stdout):
@@ -263,7 +290,7 @@ def backup(access, root=ROOT, recipient=RECIPIENT, mode='production'):
     private(root / 'managed-backups', True)
     private(recipient)
     # Existing review markers are never removed or automatically cleared.
-    if (root / 'BACKUP_REVIEW_REQUIRED').exists():
+    if os.path.lexists(root / 'BACKUP_REVIEW_REQUIRED'):
         raise RuntimeError('BACKUP_REVIEW_REQUIRED')
     if shutil.disk_usage(root).free <= 1024**3:
         raise RuntimeError('LOCAL_BACKUP_RESERVE_FAILED')
@@ -330,7 +357,7 @@ def main():
     with (ROOT / 'managed-driver.lock').open('a') as driver, (ROOT / 'managed-backup.lock').open('a') as child:
         fcntl.flock(driver, fcntl.LOCK_EX | fcntl.LOCK_NB)
         fcntl.flock(child, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if (ROOT / 'BACKUP_REVIEW_REQUIRED').exists():
+        if os.path.lexists(ROOT / 'BACKUP_REVIEW_REQUIRED'):
             raise RuntimeError('BACKUP_REVIEW_REQUIRED')
         reconcile_tunnel(access, ROOT)
         print(json.dumps(backup(access)))
