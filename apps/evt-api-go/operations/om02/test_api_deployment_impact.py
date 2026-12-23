@@ -15,6 +15,11 @@ class ImpactTests(unittest.TestCase):
             self.assertTrue(impact.requires_api(["apps/evt-api-go/operations/om02/lambda/insights.py", path]))
         self.assertTrue(impact.requires_api([]))
 
+    def test_mac_recovery_only_correction_does_not_rebuild_api(self):
+        paths = ['apps/evt-api-go/operations/managed-recovery.py', 'apps/evt-api-go/operations/test_managed_recovery.py', '.github/workflows/main.yml']
+        self.assertFalse(impact.requires_api(paths))
+        self.assertTrue(impact.requires_api(paths + ['apps/evt-api-go/main.go']))
+
 
 if __name__ == "__main__":
     unittest.main()

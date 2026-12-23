@@ -82,7 +82,9 @@ jobs:
           go test ./... -count=1 -timeout=300s 2>&1 | tee ../../.ci-evidence/go-tests.txt
 
       - name: Validate bounded recovery controls
-        run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_managed_recovery.py
 
       - name: Validate metadata-only operational collector
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/evt-api-go/operations/om02/lambda -p 'test_*.py'
