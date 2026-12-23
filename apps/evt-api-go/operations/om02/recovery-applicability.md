@@ -53,3 +53,30 @@ activation are unchanged. The narrow CI path classification skips the unsafe
 and unnecessary production API rebuild while retaining the full CI/security
 suite. Runtime deployment and current recovery acceptance require separate
 actual evidence after integration.
+
+## CI compiler advisory disposition, December 22, 2026
+
+The required unchanged CI suite surfaced updated `domutils` input-complexity
+advisories while validating this correction. This is an actual security-gate
+dependency, not a report redesign or reopening of accepted OM-03 runtime work.
+The fixed MJML input has no untrusted HTML/XML, external includes, feed parsing,
+user selectors or customer strings. Dynamic escaped values enter only the
+already-compiled HTML in Python, without invoking these dependencies.
+
+The two high findings are
+[removeSubsets complexity](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and
+[nested feed expansion](https://github.com/advisories/GHSA-67qx-9g9r-35qr).
+Four related moderate findings concern recursive traversal/text extraction and
+position comparison (`GHSA-qx47-vpjg-465w`, `GHSA-f3vc-4w2g-4762`,
+`GHSA-5pwf-qwq7-cwxj`, `GHSA-pvqx-4ghw-x6gp`). Upstream identifies 4.1.0 as
+patched but explicitly warns that Cheerio 1.2.0 is incompatible with domutils 4.
+Do not force an incompatible major dependency override.
+
+The disposition is limited to these named advisories and the exact SHA-256
+of the reviewed static MJML and fixed compiler entry point. Those hashes are
+enforced by the audit gate; changed inputs require review. Unknown advisories,
+unreviewed high classes and every critical finding still fail. No assertion of
+patched dependencies is made. The compiler is build-only and none of its
+dependencies enters the Lambda, API or native recovery runner. Existing parse5
+patching, fixed-toolchain validation, strict compilation and byte-identical HTML
+checks remain enforced. No production deployment or report send is required.
