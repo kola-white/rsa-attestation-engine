@@ -8,6 +8,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('managed', pathlib.Path(__file__).with_name('managed-recovery.py'))
 m = importlib.util.module_from_spec(spec)
@@ -122,6 +123,28 @@ pathlib.Path(r['output']).write_text('')
             m.dump_stream(self.access,self.folder,'evt','cvera_data_owner',self.cert,time.monotonic()+0.1)
         self.assertFalse((self.folder/'evt.dump.cms').exists())
         self.assertFalse(list(self.folder.glob('*.pipe')))
+
+    def test_tunnel_retirement_requires_dead_pid_and_refused_port(self):
+        self.access.CONFIG['remote_port']=25060
+        state=self.root/'tunnel.json'
+        value={'pid':123456,'local_port':54321,'remote_port':25060,'private_host':'private.synthetic.invalid'}
+        state.write_text(json.dumps(value));state.chmod(0o600)
+        with mock.patch.object(m.os,'kill',side_effect=ProcessLookupError), mock.patch.object(m.socket,'create_connection',side_effect=ConnectionRefusedError(61,'synthetic refusal')):
+            # Platform errno value is used, not a fixed macOS/Linux number.
+            with mock.patch.object(m.errno,'ECONNREFUSED',61):m.reconcile_tunnel(self.access,self.root)
+        self.assertFalse(state.exists())
+        self.assertEqual(len(list(self.root.glob('expired-tunnel-*.json'))),1)
+
+    def test_live_or_uncertain_tunnel_is_never_replaced(self):
+        self.access.CONFIG['remote_port']=25060
+        state=self.root/'tunnel.json'
+        value={'pid':123456,'local_port':54321,'remote_port':25060,'private_host':'private.synthetic.invalid'}
+        state.write_text(json.dumps(value));state.chmod(0o600)
+        with mock.patch.object(m.os,'kill',return_value=None):m.reconcile_tunnel(self.access,self.root)
+        self.assertTrue(state.exists())
+        with mock.patch.object(m.os,'kill',side_effect=ProcessLookupError), mock.patch.object(m.socket,'create_connection',side_effect=TimeoutError):
+            with self.assertRaisesRegex(RuntimeError,'TUNNEL_PORT_UNCERTAIN'):m.reconcile_tunnel(self.access,self.root)
+        self.assertTrue(state.exists())
 
 
 if __name__ == '__main__':
