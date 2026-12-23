@@ -146,8 +146,11 @@ def stop_helper(proc):
     # only its native dump child first, rather than terminating the helper and
     # bypassing its cleanup defer. No arbitrary process or command is invoked.
     if proc is not None and proc.poll() is None:
-        listing = subprocess.run(['/bin/ps', '-axo', 'pid=,ppid=,comm='], capture_output=True, text=True, timeout=5)
-        if listing.returncode == 0:
+        try:
+            listing = subprocess.run(['/bin/ps', '-axo', 'pid=,ppid=,comm='], capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            listing = None
+        if listing is not None and listing.returncode == 0:
             for line in listing.stdout.splitlines():
                 fields = line.strip().split(None, 2)
                 if len(fields) == 3 and fields[1] == str(proc.pid) and pathlib.Path(fields[2]).name == 'pg_dump':
