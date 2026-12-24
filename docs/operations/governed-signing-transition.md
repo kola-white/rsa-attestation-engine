@@ -79,6 +79,16 @@ read-only preparation do not falsely establish production mutation readiness.
 
 ## Finish and evidence
 
+Shared-code releases still receive full required API validation and deployment.
+For this constrained host, the existing CI/SSH path transfers the exact image
+already built and scanned by CI, with source/image/archive hashes, rather than
+compiling it again on production. The existing deployment command accepts the
+protected artifact directory as its optional second argument, validates the
+integrated SHA and archive, checks native recovery/reserve signals before load
+and restart, and retains the existing health/version checks. No registry or
+infrastructure is added. The CI runtime artifact has one-day retention; durable
+release provenance and the deployed image remain retained by normal closeout.
+
 Use the existing holder profile installation into a new private filename, with
 the raised floors, and retain the existing vault, key, state and installation
 marker. Do not run holder-state initialization again. Old public artifacts and
