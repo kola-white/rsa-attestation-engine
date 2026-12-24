@@ -85,6 +85,7 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_managed_recovery.py
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_mcp03_owner_dispatch.py
 
       - name: Validate metadata-only operational collector
         run: |

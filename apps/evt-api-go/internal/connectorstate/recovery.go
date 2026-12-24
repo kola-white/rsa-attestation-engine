@@ -102,7 +102,15 @@ func (s *SQLStore) RecoveryTrust(a RecoveryArchive, key string) ([]byte, error) 
 		if v.Record.Kind != "trust" {
 			continue
 		}
-		if out != nil || v.Record.Key != key || !v.Record.Active {
+		// Governed pin transitions retain predecessor records as inactive
+		// history. Authenticate them, but never use them as a current pin.
+		if !v.Record.Active {
+			if _, e := s.open(v.Record, v.Ciphertext); e != nil {
+				return nil, e
+			}
+			continue
+		}
+		if out != nil || v.Record.Key != key {
 			return nil, ErrConflict
 		}
 		r, e := s.open(v.Record, v.Ciphertext)
@@ -199,7 +207,7 @@ func (s *SQLStore) RecoverHeld(ctx context.Context, next *SQLStore, archive Reco
 			return "", ErrConflict
 		}
 		seen[id] = true
-		if r.Kind == "trust" {
+		if r.Kind == "trust" && r.Active {
 			if foundTrust || r.Key != trustKey || !r.Active {
 				return "", ErrConflict
 			}

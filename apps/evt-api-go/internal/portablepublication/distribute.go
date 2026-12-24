@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -77,7 +78,7 @@ func immutable(ctx context.Context, store ObjectStore, key, body string) error {
 }
 
 func advances(next, old pt.PublicationMetadata) bool {
-	if next.TrustVersion < old.TrustVersion || next.StatusVersion < old.StatusVersion || next.TrustIat < old.TrustIat || next.StatusIat < old.StatusIat || len(next.StatusBits) != len(old.StatusBits) {
+	if next.StatusURI != old.StatusURI || next.StatusIssuer != old.StatusIssuer || next.TrustVersion < old.TrustVersion || next.StatusVersion < old.StatusVersion || next.TrustIat < old.TrustIat || next.StatusIat < old.StatusIat || len(next.StatusBits) != len(old.StatusBits) {
 		return false
 	}
 	for i, b := range old.StatusBits {
@@ -94,6 +95,25 @@ func advances(next, old pt.PublicationMetadata) bool {
 // may be reconciled (historical=true), then immediately superseded with a fresh
 // snapshot; this does not establish current credential reliance.
 func Distribute(ctx context.Context, store ObjectStore, prefix string, packet Packet, anchor pt.Anchor, policy pt.Policy, historical bool) error {
+	return distribute(ctx, store, prefix, packet, anchor, policy, historical, nil)
+}
+
+// Predecessor is explicit protected publisher configuration, never a root from
+// an origin, credential or request. It binds one successor to the exact last
+// predecessor bytes. The ordinary distribution path has no root fallback.
+type Predecessor struct {
+	Contract  string    `json:"contract"`
+	Successor pt.Anchor `json:"successor"`
+	Anchor    pt.Anchor `json:"anchor"`
+	Trust     string    `json:"trust"`
+	Status    string    `json:"status"`
+}
+
+func DistributeTransition(ctx context.Context, store ObjectStore, prefix string, packet Packet, anchor pt.Anchor, policy pt.Policy, historical bool, previous Predecessor) error {
+	return distribute(ctx, store, prefix, packet, anchor, policy, historical, &previous)
+}
+
+func distribute(ctx context.Context, store ObjectStore, prefix string, packet Packet, anchor pt.Anchor, policy pt.Policy, historical bool, previous *Predecessor) error {
 	if store == nil || prefix == "" || path.Clean(prefix) != prefix || strings.HasPrefix(prefix, "/") || strings.Contains(prefix, "\\") || strings.HasPrefix(prefix, "..") {
 		return ErrDistribution
 	}
@@ -102,20 +122,36 @@ func Distribute(ctx context.Context, store ObjectStore, prefix string, packet Pa
 	if err != nil || next.TrustVersion != next.StatusVersion {
 		return ErrDistribution
 	}
+	var predecessor pt.PublicationMetadata
+	if previous != nil {
+		if previous.Contract != "cvera.publication-predecessor.v1" || !reflect.DeepEqual(previous.Successor, anchor) || previous.Anchor.Issuer != anchor.Issuer || previous.Anchor.Synthetic != anchor.Synthetic || previous.Anchor.KID == anchor.KID || previous.Anchor.Key.N == anchor.Key.N {
+			return ErrDistribution
+		}
+		predecessor, err = pt.InspectPublication(previous.Trust, previous.Status, previous.Anchor, policy, true)
+		if err != nil || predecessor.TrustVersion != predecessor.StatusVersion || predecessor.TrustVersion >= next.TrustVersion || !advances(next, predecessor) {
+			return ErrDistribution
+		}
+	}
+	inspectPrevious := func(t, s string) (pt.PublicationMetadata, error) {
+		if previous != nil && t == previous.Trust && s == previous.Status {
+			return predecessor, nil
+		}
+		return pt.InspectPublication(t, s, anchor, policy, true)
+	}
 	key := func(name string) string { return prefix + "/" + name }
 	pointerKey := key("latest.json")
-	previous, err := get(ctx, store, pointerKey)
+	previousPointer, err := get(ctx, store, pointerKey)
 	revision := ""
 	if err == nil {
 		var p Pointer
-		decoder := json.NewDecoder(strings.NewReader(string(previous.Body)))
+		decoder := json.NewDecoder(strings.NewReader(string(previousPointer.Body)))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&p) != nil {
 			return ErrDistribution
 		}
 		// Canonical exact shape; reject trailing values and duplicate keys too.
 		canonical, _ := json.Marshal(p)
-		if strings.TrimSpace(string(previous.Body)) != string(canonical) {
+		if strings.TrimSpace(string(previousPointer.Body)) != string(canonical) {
 			return ErrDistribution
 		}
 		v, ok := p.version()
@@ -127,14 +163,14 @@ func Distribute(ctx context.Context, store ObjectStore, prefix string, packet Pa
 		if e1 != nil || e2 != nil {
 			return ErrDistribution
 		}
-		old, e := pt.InspectPublication(string(t.Body), string(s.Body), anchor, policy, true)
+		old, e := inspectPrevious(string(t.Body), string(s.Body))
 		if e != nil || old.TrustVersion != v || old.StatusVersion != v || !advances(next, old) {
 			return ErrDistribution
 		}
 		if v == next.TrustVersion && (string(t.Body) != trust || string(s.Body) != status) {
 			return ErrDistribution
 		}
-		revision = previous.Revision
+		revision = previousPointer.Revision
 	} else if !errors.Is(err, ErrAbsent) {
 		return ErrDistribution
 	}
@@ -150,7 +186,13 @@ func Distribute(ctx context.Context, store ObjectStore, prefix string, packet Pa
 	ta, te := get(ctx, store, key("trust.jwt"))
 	sa, se := get(ctx, store, key("status.jwt"))
 	if te == nil && se == nil {
-		old, e := pt.InspectPublication(string(ta.Body), string(sa.Body), anchor, policy, true)
+		old, e := inspectPrevious(string(ta.Body), string(sa.Body))
+		// An interrupted root transition can leave one alias at the successor
+		// and the other at its EXACT predecessor. Reconcile that durable intent;
+		// no third artifact or unrelated historical root is accepted here.
+		if e != nil && previous != nil && (string(ta.Body) == trust || string(ta.Body) == previous.Trust) && (string(sa.Body) == status || string(sa.Body) == previous.Status) {
+			old, e = predecessor, nil
+		}
 		if e != nil || !advances(next, old) || (old.TrustVersion == next.TrustVersion && string(ta.Body) != trust) || (old.StatusVersion == next.StatusVersion && string(sa.Body) != status) {
 			return ErrDistribution
 		}

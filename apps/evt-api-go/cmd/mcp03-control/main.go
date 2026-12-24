@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/stdlib"
 	app "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorapp"
 	ctl "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorcontrol"
 	cs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorstate"
@@ -78,6 +78,35 @@ func write(path string, v any) error {
 }
 func owner(ctx context.Context) (*sql.DB, error) {
 	dsn := os.Getenv("MCP03_OWNER_DB_URL")
+	var password string
+	if dsn == "" {
+		// Fixed-purpose Mac broker delivery, following the accepted lifecycle
+		// channel. Never modify the existing DB credential helper allowlist.
+		if os.Geteuid() != 0 {
+			return nil, ctl.ErrIntent
+		}
+		raw, e := read("/opt/cvera/operations/mcp03-owner-control/connection.json", 16384, true)
+		if e != nil {
+			return nil, ctl.ErrIntent
+		}
+		var connection struct {
+			DatabaseURL string `json:"databaseURL"`
+			SignerPath  string `json:"signerPath"`
+		}
+		if json.Unmarshal(raw, &connection) != nil {
+			return nil, ctl.ErrIntent
+		}
+		dsn = connection.DatabaseURL
+		var delivery struct {
+			Password string `json:"password"`
+		}
+		d := json.NewDecoder(io.LimitReader(os.Stdin, 16385))
+		d.DisallowUnknownFields()
+		if d.Decode(&delivery) != nil || d.Decode(new(any)) != io.EOF || len(delivery.Password) < 1 || len(delivery.Password) > 4096 {
+			return nil, ctl.ErrIntent
+		}
+		password = delivery.Password
+	}
 	u, e := url.Parse(dsn)
 	if e != nil || !strings.HasPrefix(u.Hostname(), "private-") || u.Query().Get("sslmode") != "verify-full" || u.Query().Get("sslrootcert") == "" {
 		return nil, ctl.ErrIntent
@@ -86,12 +115,28 @@ func owner(ctx context.Context) (*sql.DB, error) {
 	if e != nil || c.TLSConfig == nil || c.TLSConfig.InsecureSkipVerify || c.TLSConfig.RootCAs == nil || c.TLSConfig.ServerName != u.Hostname() {
 		return nil, ctl.ErrIntent
 	}
-	db, e := sql.Open("pgx", dsn)
-	if e != nil {
-		return nil, ctl.ErrIntent
+	if password != "" {
+		if u.User == nil || u.User.Username() != "cvera_migration_admin" || u.Path != "/evt" || u.Query().Get("sslrootcert") != "/opt/cvera/infrastructure/postgresql/ca-certificate.crt" {
+			return nil, ctl.ErrIntent
+		}
+		if _, present := u.User.Password(); present {
+			return nil, ctl.ErrIntent
+		}
+		for key := range u.Query() {
+			if key != "sslmode" && key != "sslrootcert" && key != "connect_timeout" && key != "application_name" {
+				return nil, ctl.ErrIntent
+			}
+		}
+		c.Password = password
+		if c.RuntimeParams == nil {
+			c.RuntimeParams = map[string]string{}
+		}
+		c.RuntimeParams["application_name"] = "cvera-mcp03-owner-control"
 	}
+	db := stdlib.OpenDB(*c)
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
+	db.SetConnMaxLifetime(2 * time.Minute)
 	if e = db.PingContext(ctx); e != nil {
 		db.Close()
 		return nil, ctl.ErrIntent
@@ -113,6 +158,9 @@ func run(ctx context.Context, args []string) (string, error) {
 	archivePath := f.String("archive", "", "protected encrypted recovery archive")
 	checkpointPath := f.String("checkpoint", "", "protected independent public trust checkpoint")
 	heldPath := f.String("held-intent", "", "prepared protected held-recovery intent")
+	previousTrustPath := f.String("previous-trust", "", "exact predecessor public trust")
+	previousStatusPath := f.String("previous-status", "", "exact predecessor public status")
+	operation := f.String("operation", "", "installed bounded owner operation UUID")
 	if f.Parse(args[1:]) != nil || f.NArg() != 0 {
 		return "", ctl.ErrIntent
 	}
@@ -124,6 +172,9 @@ func run(ctx context.Context, args []string) (string, error) {
 		// Existing strict native consumer only; no DB access, state installation,
 		// publication, activation, issuance or historical-state initialization.
 		return "PROTECTED_CONFIG_STRUCTURALLY_VALID_NOT_ACTIVATED", nil
+	}
+	if args[0] == "prepare-anchor-transition" || args[0] == "execute-anchor-transition" || args[0] == "apply-anchor-transition" || args[0] == "reconcile-anchor-transition" {
+		return anchorTransition(ctx, args[0], c, key, *nextConfigPath, *archivePath, *intentPath, *output, *previousTrustPath, *previousStatusPath, *trustPath, *statusPath, *operation)
 	}
 	if args[0] == "prepare-recovery" {
 		next, plan, e := ctl.PrepareRecovery(c)
