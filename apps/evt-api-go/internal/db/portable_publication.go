@@ -227,6 +227,13 @@ func confirmPublication(ctx context.Context, b publicationTransactions, i Public
 // a credential or request determines storage or retrieval. At most one stale
 // ambiguous intent is reconciled before generating a fresh snapshot.
 func (d *DB) PublishPortable(ctx context.Context, signer pub.MaterialSigner, store pub.ObjectStore, prefix, publicBase string) (int64, error) {
+	return d.PublishPortableWithPredecessor(ctx, signer, store, prefix, publicBase, nil)
+}
+
+// PublishPortableWithPredecessor is the same journaled transaction and lease.
+// Only the operator publisher supplies protected, exact predecessor material.
+// No root is derived from an origin, presentation or untrusted request.
+func (d *DB) PublishPortableWithPredecessor(ctx context.Context, signer pub.MaterialSigner, store pub.ObjectStore, prefix, publicBase string, previous *pub.Predecessor) (int64, error) {
 	var version int64
 	if publicBase == "" || strings.HasSuffix(publicBase, "/") {
 		return 0, ErrPublicationState
@@ -277,7 +284,12 @@ func (d *DB) PublishPortable(ctx context.Context, signer pub.MaterialSigner, sto
 			if err = session.Attempt(ctx, pending.Version); err != nil {
 				return err
 			}
-			if err = pub.Distribute(ctx, store, prefix, packet, anchor, policy, true); err != nil {
+			if previous == nil {
+				err = pub.Distribute(ctx, store, prefix, packet, anchor, policy, true)
+			} else {
+				err = pub.DistributeTransition(ctx, store, prefix, packet, anchor, policy, true, *previous)
+			}
+			if err != nil {
 				return err
 			}
 			if err = session.Confirm(ctx, *pending); err != nil {

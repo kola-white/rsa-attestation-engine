@@ -5,12 +5,13 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_DIR="${REPO_ROOT}/apps/evt-api-go"
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: $0 <40-character-git-sha>" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "Usage: $0 <40-character-git-sha> [private-validated-image-directory]" >&2
   exit 2
 fi
 
 DEPLOY_SHA="$1"
+VALIDATED_IMAGE_DIR="${2:-}"
 
 if [[ ! "${DEPLOY_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
   echo "ERROR: deployment revision must be a full 40-character lowercase Git SHA" >&2
@@ -53,12 +54,21 @@ if [[ "${ACTUAL_SHA}" != "${DEPLOY_SHA}" ]]; then
   exit 1
 fi
 
-echo "Building API for revision ${DEPLOY_SHA}..."
 cd "${API_DIR}"
-BUILD_SHA="${DEPLOY_SHA}" docker compose build api
+if [[ -n "${VALIDATED_IMAGE_DIR}" ]]; then
+  python3 operations/validated-api-image.py --load "${VALIDATED_IMAGE_DIR}" "${DEPLOY_SHA}"
+else
+  echo "Building API for revision ${DEPLOY_SHA}..."
+  BUILD_SHA="${DEPLOY_SHA}" docker compose build api
+fi
 
 echo "Recreating API container only..."
-docker compose up -d --no-deps api
+if [[ -n "${VALIDATED_IMAGE_DIR}" ]]; then
+  python3 operations/validated-api-image.py --admit
+  docker compose up -d --no-deps --no-build api
+else
+  docker compose up -d --no-deps api
+fi
 
 HEALTH_URL="http://127.0.0.1:8080/healthz"
 VERSION_URL="http://127.0.0.1:8080/version"

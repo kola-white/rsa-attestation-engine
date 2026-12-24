@@ -19,6 +19,7 @@ import (
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/config"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/db"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evt"
+	pub "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/portablepublication"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/storage"
 )
 
@@ -83,7 +84,14 @@ func execute(ctx context.Context, authorizationOnly bool) (int64, error) {
 	if err != nil {
 		return 0, invalid
 	}
-	version, err := (&db.DB{Pool: pool}).PublishPortable(ctx, signer, storage.PublicationObjects{Store: store, Prefix: prefix}, prefix, base)
+	var previous *pub.Predecessor
+	if file := os.Getenv("PORTABLE_PUBLICATION_PREDECESSOR"); file != "" {
+		previous, err = readPredecessor(file)
+		if err != nil {
+			return 0, invalid
+		}
+	}
+	version, err := (&db.DB{Pool: pool}).PublishPortableWithPredecessor(ctx, signer, storage.PublicationObjects{Store: store, Prefix: prefix}, prefix, base, previous)
 	if err != nil {
 		return 0, invalid
 	}

@@ -85,6 +85,8 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_managed_recovery.py
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_mcp03_owner_dispatch.py
+          PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_validated_api_image.py
 
       - name: Validate metadata-only operational collector
         run: |
@@ -392,6 +394,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Package exact scanned API runtime for production
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment_impact.outputs.api_required == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p .ci-evidence/api-runtime
+          docker save cvera-api:ci-release | gzip -n -6 > .ci-evidence/api-runtime/api-image.tar.gz
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          root=pathlib.Path('.ci-evidence/api-runtime')
+          image=json.loads(subprocess.check_output(['docker','image','inspect','cvera-api:ci-release']))[0]
+          if image['Architecture']!='amd64' or image['Os']!='linux':
+              raise SystemExit('Unexpected validated API target')
+          archive=root/'api-image.tar.gz'
+          if archive.stat().st_size>256<<20:
+              raise SystemExit('Validated runtime archive exceeds bounded delivery size')
+          with archive.open('rb') as f:
+              digest=hashlib.file_digest(f,'sha256').hexdigest()
+          manifest={'source_commit':os.environ['GITHUB_SHA'],'image_id':image['Id'],'archive_sha256':digest,'image_size_bytes':image['Size'],'target':'linux/amd64'}
+          (root/'manifest.json').write_text(json.dumps(manifest,sort_keys=True)+'\n')
+          PY
+
+      - name: Retain exact scanned production runtime
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment_impact.outputs.api_required == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cvera-api-runtime-${{ github.sha }}
+          path: .ci-evidence/api-runtime/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Preserve release verification evidence
         uses: actions/upload-artifact@v4
         with:
@@ -496,6 +530,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Download exact scanned production runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: cvera-api-runtime-${{ github.sha }}
+          path: .validated-api-runtime
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -512,6 +552,15 @@ jobs:
         run: |
           set -euo pipefail
 
+          stage="/tmp/cvera-api-runtime-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          artifact_bytes="$(stat -c %s .validated-api-runtime/api-image.tar.gz)"
+          ssh -i ~/.ssh/cvera_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "${CVERA_DEPLOY_USER}@${CVERA_DEPLOY_HOST}" \
+            "set -e; python3 -c 'import os; s=os.statvfs(\"/\"); assert s.f_bavail*s.f_frsize>(3<<30)+${artifact_bytes}; m=int(next(l.split()[1] for l in open(\"/proc/meminfo\") if l.startswith(\"MemAvailable:\"))); assert m>=(256+16)*1024'; umask 077; mkdir -m 700 '${stage}'"
+          scp -i ~/.ssh/cvera_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            .validated-api-runtime/api-image.tar.gz .validated-api-runtime/manifest.json \
+            "${CVERA_DEPLOY_USER}@${CVERA_DEPLOY_HOST}:${stage}/"
+
           ssh \
             -i ~/.ssh/cvera_deploy \
             -o IdentitiesOnly=yes \
@@ -520,6 +569,7 @@ jobs:
             -o ServerAliveCountMax=10 \
             "${CVERA_DEPLOY_USER}@${CVERA_DEPLOY_HOST}" \
             "set -euo pipefail;
+             chmod 600 '${stage}/api-image.tar.gz' '${stage}/manifest.json';
              cd /opt/cvera/rsa-attestation-engine;
              if [[ -n \"\$(git status --porcelain)\" ]]; then
                echo 'ERROR: repository worktree is not clean; refusing deployment' >&2;
@@ -531,7 +581,7 @@ jobs:
                exit 1;
              fi;
              git checkout --detach '${GITHUB_SHA}';
-             exec scripts/deploy-api.sh '${GITHUB_SHA}'"
+             exec scripts/deploy-api.sh '${GITHUB_SHA}' '${stage}'"
       - name: Create deployment evidence
         shell: bash
         env:

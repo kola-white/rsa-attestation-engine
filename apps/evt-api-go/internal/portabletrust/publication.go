@@ -35,6 +35,7 @@ func readStatus(raw string, m Manifest, in Input) (StatusToken, []byte, error) {
 type PublicationMetadata struct {
 	TrustVersion, StatusVersion int64
 	TrustIat, StatusIat         int64
+	StatusURI, StatusIssuer     string
 	// Authenticated bulk bits permit a publisher to reject reversal of an
 	// irreversible revocation after recovery. They reveal no credential index.
 	StatusBits []byte
@@ -61,7 +62,7 @@ func InspectPublication(trust, status string, anchor Anchor, policy Policy, hist
 	if !historical && (m.Exp <= policy.Now || policy.Now-m.Iat > max(policy.MaxTrustAge) || st.Exp <= policy.Now || policy.Now-st.Iat > max(policy.MaxStatusAge) || policy.Now-st.Iat > st.TTL || m.Version < policy.MinTrustVersion || st.Version < policy.MinStatusVersion) {
 		return PublicationMetadata{}, invalid
 	}
-	return PublicationMetadata{TrustVersion: m.Version, StatusVersion: st.Version, TrustIat: m.Iat, StatusIat: st.Iat, StatusBits: bits}, nil
+	return PublicationMetadata{TrustVersion: m.Version, StatusVersion: st.Version, TrustIat: m.Iat, StatusIat: st.Iat, StatusURI: m.Status.URI, StatusIssuer: m.Status.Issuer, StatusBits: bits}, nil
 }
 
 // ObservePublication refreshes public trust/status high-water state without a
