@@ -12,7 +12,10 @@ import subprocess
 def requires_api(paths):
     operational_only = {".github/workflows/main.yml",
                         "apps/evt-api-go/operations/managed-recovery.py",
-                        "apps/evt-api-go/operations/test_managed_recovery.py"}
+                        "apps/evt-api-go/operations/test_managed_recovery.py",
+                        "apps/evt-api-go/operations/mcp03-owner-dispatch.py",
+                        "apps/evt-api-go/operations/test_mcp03_owner_dispatch.py",
+                        "docs/operations/governed-signing-transition.md"}
     # These standalone main packages are not importable by the API. Shared Go
     # libraries, dependency/build inputs and unknown paths still require it.
     owner_tools = ("apps/evt-api-go/cmd/publish-portable/", "apps/evt-api-go/cmd/mcp03-control/")
