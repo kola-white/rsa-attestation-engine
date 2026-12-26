@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Fixed, root-private pin-transition dispatch; no credential export or SQL console."""
-import hashlib,json,os,re,subprocess,sys,time,uuid,resource
+import hashlib,json,os,re,subprocess,sys,time,uuid,resource,stat,secrets
 from pathlib import Path
 BASE=Path('/opt/cvera/operations/mcp03-owner-control')
 IMAGE='sha256:d8b8c91eb752ae49cef00c33f7eb274ef2710c3c546d1159794d2d38c877dd0b'
+RECOVERY=Path('/opt/cvera/operations/mcp03-continuity-20261223/recovery/managed-health.json')
 def check(p,limit):
  if not p.is_absolute() or p.resolve()!=p:raise ValueError()
  for parent in [p.parent,*p.parents]:
@@ -20,6 +21,43 @@ def unique(pairs):
   if k in d:raise ValueError()
   d[k]=v
  return d
+def marker_present(parent):
+ try:os.lstat(parent/'BACKUP_REVIEW_REQUIRED');return True
+ except FileNotFoundError:return False
+def read_recovery(source):
+ parent=source.parent
+ st=parent.stat()
+ if parent.resolve()!=parent or not parent.is_dir() or st.st_uid!=65532 or stat.S_IMODE(st.st_mode)!=0o700 or marker_present(parent):raise ValueError()
+ fd=os.open(source,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+ with os.fdopen(fd,'rb') as stream:
+  st=os.fstat(stream.fileno())
+  if not stat.S_ISREG(st.st_mode) or st.st_uid!=65532 or stat.S_IMODE(st.st_mode)!=0o600 or st.st_size>4096:raise ValueError()
+  raw=stream.read(4097)
+ if not raw or len(raw)>4096 or marker_present(parent):raise ValueError()
+ if not isinstance(json.loads(raw,object_pairs_hook=unique),dict):raise ValueError()
+ return raw
+def stage_recovery(folder):
+ # UID 0 with all capabilities dropped cannot read the UID 65532 receiver.
+ # Copy only exact operational metadata on the host; the native tool still
+ # decides freshness, full job budget, integrity and healthy/unavailable state.
+ # Never refresh a source timestamp or fall back to an earlier healthy copy.
+ raw=read_recovery(RECOVERY)
+ target=folder/'recovery';target.mkdir(mode=0o700,exist_ok=True)
+ st=target.lstat()
+ if target.resolve()!=target or not target.is_dir() or st.st_uid!=os.geteuid() or stat.S_IMODE(st.st_mode)!=0o700:raise ValueError()
+ path=target/'managed-health.json'
+ if path.exists() or path.is_symlink():
+  st=path.lstat()
+  if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or stat.S_IMODE(st.st_mode)!=0o600:raise ValueError()
+ temporary=target/('managed-health.'+secrets.token_hex(8)+'.partial')
+ fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+ with os.fdopen(fd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+ if marker_present(RECOVERY.parent):raise ValueError()
+ os.replace(temporary,path)
+ directory=os.open(target,os.O_RDONLY)
+ try:os.fsync(directory)
+ finally:os.close(directory)
+ return target
 def main():
  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
  if os.geteuid()!=0 or len(sys.argv)!=3 or sys.argv[1] not in ('execute','reconcile'):raise ValueError()
@@ -39,12 +77,15 @@ def main():
   read(Path('/opt/cvera/secrets/mcp03')/m[k],65536)
  target=str(folder)
  command='execute-anchor-transition' if mode=='execute' else 'reconcile-anchor-transition'
+ recovery=[]
+ if mode=='execute':
+  recovery=['--mount','type=bind,source='+str(stage_recovery(folder))+',target=/run/cvera/recovery,readonly']
  args=['docker','run','--rm','-i','--pull','never','--name','cvera-mcp03-owner-'+operation,'--network','evt-api-go_default','--memory','64m','--memory-swap','64m','--cpus','0.25','--pids-limit','64','--ulimit','core=0:0','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--log-driver','none','--user','0:0','--env','GOMEMLIMIT=32MiB','--env','GOMAXPROCS=1',
  '--mount','type=bind,source='+str(BASE)+',target='+str(BASE)+',readonly',
  '--mount','type=bind,source='+target+',target='+target,
  '--mount','type=bind,source=/opt/cvera/secrets/mcp03,target=/run/cvera/mcp03,readonly',
  '--mount','type=bind,source=/opt/cvera/infrastructure/postgresql/ca-certificate.crt,target=/opt/cvera/infrastructure/postgresql/ca-certificate.crt,readonly',
- '--mount','type=bind,source=/opt/cvera/operations/mcp03-continuity-20261223/recovery,target=/run/cvera/recovery,readonly',
+ *recovery,
  '--mount','type=bind,source='+str(binary)+',target=/mcp03-control,readonly','--entrypoint','/mcp03-control',IMAGE,command,
  '--config','/run/cvera/mcp03/'+m['beforeConfig'],'--next-config','/run/cvera/mcp03/'+m['afterConfig'],
  '--operation',operation,'--archive',target+'/archive.json','--intent',target+'/intent.json',
