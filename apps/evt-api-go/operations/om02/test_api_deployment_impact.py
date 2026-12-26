@@ -26,6 +26,13 @@ class ImpactTests(unittest.TestCase):
         for shared in ('apps/evt-api-go/internal/portabletrust/state.go','apps/evt-api-go/internal/connectorapp/config.go','apps/evt-api-go/go.mod','apps/evt-api-go/Dockerfile'):
             self.assertTrue(impact.requires_api(paths+[shared]))
 
+    def test_fixed_owner_dispatch_correction_is_not_an_api_release(self):
+        paths=['apps/evt-api-go/operations/mcp03-owner-dispatch.py',
+               'apps/evt-api-go/operations/test_mcp03_owner_dispatch.py',
+               'docs/operations/governed-signing-transition.md']
+        self.assertFalse(impact.requires_api(paths))
+        self.assertTrue(impact.requires_api(paths+['apps/evt-api-go/internal/portabletrust/transition.go']))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,19 @@ Keychain OSStatus. It never reports item data, raw errors, remote diagnostics or
 credentials. An expired broker window remains denied; a resumed owner action
 requires a newly recorded finite window for the same uncommitted operation.
 
+The owner container keeps all capabilities dropped. UID 0 in that container
+cannot read the publisher receiver's UID 65532 private directory. Before an
+execute invocation, the root host dispatcher copies only the exact bounded
+recovery metadata into `mcp03-owner-control/recovery/OPERATION`, outside the
+operation's writable bind, and mounts that copy read-only. Both container mount
+aliases are read-only. Source owner/modes, symlinks, review markers and JSON
+ambiguity are checked; missing inputs abort before the container starts, with
+no earlier-copy fallback. Original bytes and timestamps are preserved. The
+native guard still decides current health and the full 120-second budget within
+the unchanged 300/900-second limits. The receiver, backup artifacts and actual
+review markers are not modified. Read-only reconciliation needs no recovery
+copy and remains available during a recovery exception.
+
 The existing initial namespace is never initialized again. Prepare the next
 protected configuration with the successor anchor and optional already-prepared
 dedicated broker renewal. Preserve epoch, generation, data/OAuth/reference keys,
