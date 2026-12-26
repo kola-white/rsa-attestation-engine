@@ -19,7 +19,7 @@ class OwnerDispatchBoundary(unittest.TestCase):
     calls.append((args,kwargs));return types.SimpleNamespace(returncode=0,stdout=json.dumps({'outcome':'ANCHOR_TRANSITION_APPLIED_DISABLED','genuineActivation':'NOT_REQUESTED'}).encode())
    stdin=io.TextIOWrapper(io.BytesIO(b'{"password":"SYNTHETIC_ONLY_SECRET"}'))
    output=io.StringIO()
-   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read',reader),patch.object(dispatch,'check',lambda *a:None),patch.object(dispatch,'stage_recovery',lambda folder:base/'recovery'/folder.name),patch.object(dispatch.os,'geteuid',lambda:0),patch.object(dispatch.sys,'argv',['dispatch',mode,operation]),patch.object(dispatch.sys,'stdin',stdin),patch.object(dispatch.subprocess,'run',runner),contextlib.redirect_stdout(output):
+   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read',reader),patch.object(dispatch,'check',lambda *a:None),patch.object(dispatch,'stage_recovery',lambda folder:base/'recovery'/folder.name),patch.object(dispatch,'stage_runtime',lambda m:base/'runtime-inputs'/'invocation-test'),patch.object(dispatch.shutil,'rmtree',lambda p:None),patch.object(dispatch.os,'geteuid',lambda:0),patch.object(dispatch.sys,'argv',['dispatch',mode,operation]),patch.object(dispatch.sys,'stdin',stdin),patch.object(dispatch.subprocess,'run',runner),contextlib.redirect_stdout(output):
     dispatch.main()
    self.assertEqual(len(calls),1)
    args,kwargs=calls[0]
@@ -30,6 +30,7 @@ class OwnerDispatchBoundary(unittest.TestCase):
    self.assertEqual(any('target=/run/cvera/recovery' in a for a in args),mode=='execute')
    if mode=='execute':self.assertIn('type=bind,source='+str(base/'recovery'/operation)+',target=/run/cvera/recovery,readonly',args)
    self.assertNotIn(str(base/'operations'/operation/'recovery'),' '.join(args))
+   self.assertIn('type=bind,source='+str(base/'runtime-inputs'/'invocation-test')+',target=/run/cvera/mcp03,readonly',args)
    self.assertIn('ALL',args)
    self.assertEqual(json.loads(output.getvalue())['operation'],operation)
  def test_exact_operation_uses_stdin_only(self):self.exercise()
@@ -101,4 +102,56 @@ class RecoveryMetadataBoundary(unittest.TestCase):
    folder=pathlib.Path(td).resolve();target=folder/'recovery';target.mkdir(mode=0o700);old=target/'managed-health.json';old.write_bytes(b'EARLIER_HEALTHY');old.chmod(0o600)
    with patch.object(dispatch,'BASE',folder),patch.object(dispatch,'read_recovery',side_effect=ValueError()),self.assertRaises(ValueError):dispatch.stage_recovery(folder)
    self.assertEqual(old.read_bytes(),b'EARLIER_HEALTHY')
+class RuntimeCustodyBoundary(unittest.TestCase):
+ @contextlib.contextmanager
+ def source_owners(self,source,file_owner=65532):
+  real_lstat=os.lstat;real_fstat=os.fstat
+  def owned(st,uid,mode=None):
+   values=list(st);values[4]=uid
+   if mode is not None:values[0]=(values[0]&~0o777)|mode
+   return os.stat_result(values)
+  def lstat(path,*a,**kw):
+   st=real_lstat(path,*a,**kw);p=pathlib.Path(path)
+   if p==source:return owned(st,65532)
+   if p in source.parents:return owned(st,0,0o755)
+   return st
+  with patch.object(dispatch.os,'lstat',lstat),patch.object(dispatch.os,'fstat',lambda fd:owned(real_fstat(fd),file_owner)):yield
+ def test_api_owned_private_input_read_without_permission_relaxation(self):
+  with tempfile.TemporaryDirectory() as td:
+   source=pathlib.Path(td).resolve();source.chmod(0o700);p=source/'after.json';p.write_bytes(b'EXACT_PRIVATE_BYTES');p.chmod(0o600)
+   with patch.object(dispatch,'CONFIG',source),self.source_owners(source):
+    self.assertEqual(dispatch.read_runtime('after.json',64),b'EXACT_PRIVATE_BYTES')
+   self.assertEqual(p.stat().st_mode&0o777,0o600)
+ def test_wrong_owner_public_mode_symlink_and_size_rejected(self):
+  for failure in ('owner','mode','symlink','size'):
+   with tempfile.TemporaryDirectory() as td:
+    source=pathlib.Path(td).resolve();source.chmod(0o700);p=source/'after.json';p.write_bytes(b'PRIVATE');p.chmod(0o644 if failure=='mode' else 0o600)
+    if failure=='symlink':
+     real=p.with_name('real.json');p.rename(real);p.symlink_to(real)
+    with patch.object(dispatch,'CONFIG',source),self.source_owners(source,123 if failure=='owner' else 65532),self.assertRaises((ValueError,OSError)):
+     dispatch.read_runtime('after.json',2 if failure=='size' else 64)
+ def test_snapshot_is_exact_private_and_outside_writable_operation(self):
+  with tempfile.TemporaryDirectory() as td:
+   base=pathlib.Path(td).resolve();config=json.dumps({'requestKeyFile':'/run/cvera/mcp03/mcp03-request-test.pem','fenceFile':'/run/cvera/mcp03/epoch.fence'}).encode()
+   values={'before.json':config,'after.json':config,'mcp03-request-test.pem':b'SYNTHETIC_ONLY_KEY','epoch.fence':b'unchanged-epoch'}
+   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read_runtime',lambda name,limit:values[name]):
+    target=dispatch.stage_runtime({'beforeConfig':'before.json','afterConfig':'after.json'})
+   self.assertEqual(target.parent,base/'runtime-inputs')
+   self.assertEqual(target.stat().st_mode&0o777,0o700)
+   for name,raw in values.items():
+    self.assertEqual((target/name).read_bytes(),raw);self.assertEqual((target/name).stat().st_mode&0o777,0o600)
+   self.assertEqual(values['epoch.fence'],b'unchanged-epoch')
+ def test_arbitrary_key_or_fence_path_rejected(self):
+  for key,fence in [('/run/cvera/mcp03/../../issuer.pem','/run/cvera/mcp03/epoch.fence'),('/run/cvera/mcp03/mcp03-request-test.pem','/arbitrary/fence')]:
+   raw=json.dumps({'requestKeyFile':key,'fenceFile':fence}).encode()
+   with patch.object(dispatch,'read_runtime',lambda *a:raw),self.assertRaises(ValueError):dispatch.stage_runtime({'beforeConfig':'before.json','afterConfig':'after.json'})
+ def test_changed_inputs_rejected_and_owned_snapshot_removed(self):
+  with tempfile.TemporaryDirectory() as td:
+   base=pathlib.Path(td).resolve();raw=json.dumps({'requestKeyFile':'/run/cvera/mcp03/request-key.pem','fenceFile':'/run/cvera/mcp03/epoch.fence'}).encode();calls={}
+   def reader(name,limit):
+    calls[name]=calls.get(name,0)+1
+    if name.endswith('.json'):return raw if calls[name]==1 else raw+b' '
+    return b'SYNTHETIC_ONLY'
+   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read_runtime',reader),self.assertRaises(ValueError):dispatch.stage_runtime({'beforeConfig':'before.json','afterConfig':'after.json'})
+   self.assertEqual(list((base/'runtime-inputs').iterdir()),[])
 if __name__=='__main__':unittest.main()
