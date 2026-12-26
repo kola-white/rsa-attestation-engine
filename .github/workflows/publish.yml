@@ -23,7 +23,11 @@ jobs:
         run: npm ci
 
       - name: Run CI tests before publish
-        run: npm run test:ci
+        run: |
+          npm run test:ci
+          node --test tests/issuer-jwks.test.mjs
+          node scripts/make-jwks.mjs
+          git diff --exit-code -- trust/jwks.json
 
       - name: Publish artifacts to DigitalOcean Spaces
         env:

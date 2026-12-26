@@ -26,6 +26,10 @@ class ImpactTests(unittest.TestCase):
         for shared in ('apps/evt-api-go/internal/portabletrust/state.go','apps/evt-api-go/internal/connectorapp/config.go','apps/evt-api-go/go.mod','apps/evt-api-go/Dockerfile'):
             self.assertTrue(impact.requires_api(paths+[shared]))
 
+    def test_additive_public_key_publication_does_not_restart_api(self):
+        self.assertFalse(impact.requires_api(["keys/public/issuer-prod-2026-12-23.pub.pem", "trust/jwks.json", "scripts/make-jwks.mjs", "tests/issuer-jwks.test.mjs", ".github/workflows/publish.yml"]))
+        self.assertTrue(impact.requires_api(["trust/jwks.json", "apps/evt-api-go/main.go"]))
+
     def test_fixed_owner_dispatch_correction_is_not_an_api_release(self):
         paths=['apps/evt-api-go/operations/mcp03-owner-dispatch.py',
                'apps/evt-api-go/operations/test_mcp03_owner_dispatch.py',
