@@ -19,7 +19,7 @@ class OwnerDispatchBoundary(unittest.TestCase):
     calls.append((args,kwargs));return types.SimpleNamespace(returncode=0,stdout=json.dumps({'outcome':'ANCHOR_TRANSITION_APPLIED_DISABLED','genuineActivation':'NOT_REQUESTED'}).encode())
    stdin=io.TextIOWrapper(io.BytesIO(b'{"password":"SYNTHETIC_ONLY_SECRET"}'))
    output=io.StringIO()
-   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read',reader),patch.object(dispatch,'check',lambda *a:None),patch.object(dispatch,'stage_recovery',lambda folder:folder/'recovery'),patch.object(dispatch.os,'geteuid',lambda:0),patch.object(dispatch.sys,'argv',['dispatch',mode,operation]),patch.object(dispatch.sys,'stdin',stdin),patch.object(dispatch.subprocess,'run',runner),contextlib.redirect_stdout(output):
+   with patch.object(dispatch,'BASE',base),patch.object(dispatch,'read',reader),patch.object(dispatch,'check',lambda *a:None),patch.object(dispatch,'stage_recovery',lambda folder:base/'recovery'/folder.name),patch.object(dispatch.os,'geteuid',lambda:0),patch.object(dispatch.sys,'argv',['dispatch',mode,operation]),patch.object(dispatch.sys,'stdin',stdin),patch.object(dispatch.subprocess,'run',runner),contextlib.redirect_stdout(output):
     dispatch.main()
    self.assertEqual(len(calls),1)
    args,kwargs=calls[0]
@@ -28,6 +28,8 @@ class OwnerDispatchBoundary(unittest.TestCase):
    self.assertNotIn('SYNTHETIC_ONLY_SECRET',' '.join(args)+output.getvalue())
    self.assertNotIn('env',kwargs)
    self.assertEqual(any('target=/run/cvera/recovery' in a for a in args),mode=='execute')
+   if mode=='execute':self.assertIn('type=bind,source='+str(base/'recovery'/operation)+',target=/run/cvera/recovery,readonly',args)
+   self.assertNotIn(str(base/'operations'/operation/'recovery'),' '.join(args))
    self.assertIn('ALL',args)
    self.assertEqual(json.loads(output.getvalue())['operation'],operation)
  def test_exact_operation_uses_stdin_only(self):self.exercise()
@@ -54,7 +56,7 @@ class RecoveryMetadataBoundary(unittest.TestCase):
  def test_exact_metadata_timestamp_and_private_copy(self):
   with tempfile.TemporaryDirectory() as td:
    base=pathlib.Path(td).resolve();source,raw=self.source(base);folder=base/'operation';folder.mkdir(mode=0o700)
-   with self.receiver_owner(source),patch.object(dispatch,'RECOVERY',source):target=dispatch.stage_recovery(folder)/'managed-health.json'
+   with self.receiver_owner(source),patch.object(dispatch,'BASE',base),patch.object(dispatch,'RECOVERY',source):target=dispatch.stage_recovery(folder)/'managed-health.json'
    self.assertEqual(target.read_bytes(),raw)
    self.assertEqual(target.stat().st_mode&0o777,0o600)
    self.assertEqual(target.parent.stat().st_mode&0o777,0o700)
@@ -92,11 +94,11 @@ class RecoveryMetadataBoundary(unittest.TestCase):
  def test_symlink_copy_directory_rejected(self):
   with tempfile.TemporaryDirectory() as td:
    folder=pathlib.Path(td).resolve();source,_=self.source(folder);outside=folder/'outside';outside.mkdir(mode=0o700);(folder/'recovery').symlink_to(outside,target_is_directory=True)
-   with self.receiver_owner(source),patch.object(dispatch,'RECOVERY',source),self.assertRaises(ValueError):dispatch.stage_recovery(folder)
+   with self.receiver_owner(source),patch.object(dispatch,'BASE',folder),patch.object(dispatch,'RECOVERY',source),self.assertRaises(ValueError):dispatch.stage_recovery(folder)
    self.assertEqual(list(outside.iterdir()),[])
  def test_missing_source_never_reuses_earlier_copy(self):
   with tempfile.TemporaryDirectory() as td:
    folder=pathlib.Path(td).resolve();target=folder/'recovery';target.mkdir(mode=0o700);old=target/'managed-health.json';old.write_bytes(b'EARLIER_HEALTHY');old.chmod(0o600)
-   with patch.object(dispatch,'read_recovery',side_effect=ValueError()),self.assertRaises(ValueError):dispatch.stage_recovery(folder)
+   with patch.object(dispatch,'BASE',folder),patch.object(dispatch,'read_recovery',side_effect=ValueError()),self.assertRaises(ValueError):dispatch.stage_recovery(folder)
    self.assertEqual(old.read_bytes(),b'EARLIER_HEALTHY')
 if __name__=='__main__':unittest.main()

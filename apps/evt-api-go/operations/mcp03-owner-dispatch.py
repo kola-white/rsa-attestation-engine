@@ -42,7 +42,12 @@ def stage_recovery(folder):
  # decides freshness, full job budget, integrity and healthy/unavailable state.
  # Never refresh a source timestamp or fall back to an earlier healthy copy.
  raw=read_recovery(RECOVERY)
- target=folder/'recovery';target.mkdir(mode=0o700,exist_ok=True)
+ # Keep this outside the operation's writable bind, so neither mount alias
+ # permits the native process to alter its own admission evidence.
+ parent=BASE/'recovery';parent.mkdir(mode=0o700,exist_ok=True)
+ st=parent.lstat()
+ if parent.resolve()!=parent or not parent.is_dir() or st.st_uid!=os.geteuid() or stat.S_IMODE(st.st_mode)!=0o700:raise ValueError()
+ target=parent/folder.name;target.mkdir(mode=0o700,exist_ok=True)
  st=target.lstat()
  if target.resolve()!=target or not target.is_dir() or st.st_uid!=os.geteuid() or stat.S_IMODE(st.st_mode)!=0o700:raise ValueError()
  path=target/'managed-health.json'

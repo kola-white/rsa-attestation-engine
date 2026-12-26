@@ -43,8 +43,9 @@ requires a newly recorded finite window for the same uncommitted operation.
 The owner container keeps all capabilities dropped. UID 0 in that container
 cannot read the publisher receiver's UID 65532 private directory. Before an
 execute invocation, the root host dispatcher copies only the exact bounded
-recovery metadata into the original operation's root-private directory and
-mounts that copy read-only. Source owner/modes, symlinks, review markers and JSON
+recovery metadata into `mcp03-owner-control/recovery/OPERATION`, outside the
+operation's writable bind, and mounts that copy read-only. Both container mount
+aliases are read-only. Source owner/modes, symlinks, review markers and JSON
 ambiguity are checked; missing inputs abort before the container starts, with
 no earlier-copy fallback. Original bytes and timestamps are preserved. The
 native guard still decides current health and the full 120-second budget within
