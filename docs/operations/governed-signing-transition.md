@@ -129,3 +129,9 @@ after closeout; retain its evidence and the finite machine credential/key rotati
 deadlines in existing monitoring. Mac recovery availability remains a documented
 dependency. No private credential, receipt claim or holder secret belongs in the
 public reviewer material.
+
+### Private runtime custody
+
+The API remains UID 65532 with private directory mode 0700 and active configuration, request signing key and epoch fence mode 0600. Bind the original configuration **directory** read-only so atomic epoch-fence replacements remain visible; do not bind an individual fence inode or a separate stale copy. Retain predecessor configuration and keys without widening their permissions. Custody changes do not enable connector gates.
+
+The capability-free UID 0 owner controller receives an exact invocation-private snapshot of only the fixed before/after configurations, their locally referenced request keys and current epoch fence. The root dispatcher validates private ownership, regular files, bounded sizes and fixed paths, and rejects inputs changed during collection. Its snapshot lives outside the operation’s writable mount and is bound read-only, then removed after invocation. Original runtime files are never removed or rewritten by this collection. Native intent hashes, authorization expiry, recovery admission and transition checks remain mandatory. No issuer signing key is copied into this snapshot.
