@@ -63,6 +63,7 @@ jobs:
           npm run test:mcp03-holder
           npm run test:mcp03-auth
           npm run typecheck:expo
+          node --test tests/issuer-jwks.test.mjs
 
       - name: Set up Go
         uses: actions/setup-go@v5
