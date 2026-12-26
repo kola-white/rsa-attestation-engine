@@ -28,6 +28,18 @@ pending publication on uncertainty; do not sign another intent to bypass it.
 
 ## Installed verifier transition while held
 
+An interrupted handoff authenticates the exact final predecessor pair as
+historical continuity evidence. Its signature, issuance window, installed
+version/time floors and irreversible revocations remain mandatory. It cannot
+establish current reliance. The independently installed successor pair must
+pass the unchanged current freshness and validity checks. No old-root
+republication or timestamp refresh is required after an interruption.
+
+The Mac broker reports only fixed failure phases and an optional public numeric
+Keychain OSStatus. It never reports item data, raw errors, remote diagnostics or
+credentials. An expired broker window remains denied; a resumed owner action
+requires a newly recorded finite window for the same uncommitted operation.
+
 The existing initial namespace is never initialized again. Prepare the next
 protected configuration with the successor anchor and optional already-prepared
 dedicated broker renewal. Preserve epoch, generation, data/OAuth/reference keys,

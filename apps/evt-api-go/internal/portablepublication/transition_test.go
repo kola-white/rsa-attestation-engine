@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // Synthetic keys/authority only; no production trust or credential is used.
@@ -103,6 +104,28 @@ func TestExplicitRootTransitionReconcilesMixedAliases(t *testing.T) {
 	}
 	if _, e = pt.RestoreProfileCheckpoint(checkpoint, before); e != nil {
 		t.Fatal("predecessor checkpoint lost", e)
+	}
+	// The retired root's final pair is historical continuity evidence. Only
+	// the independently installed successor may establish current reliance.
+	lateBefore, lateAfter := before, after
+	lateBefore.Policy.Now += int64((2 * time.Hour).Seconds())
+	lateAfter.Policy.Now = lateBefore.Policy.Now
+	if _, e = pt.TransitionAnchor(checkpoint, lateBefore, lateAfter, old.Trust.JWS, old.Status.JWS, next.Trust.JWS, next.Status.JWS); e == nil {
+		t.Fatal("stale successor established current trust")
+	}
+	lateSnapshot := s
+	lateSnapshot.Version = 3
+	lateSnapshot.ObservedAt = s.ObservedAt.Add(2 * time.Hour)
+	lateSnapshot.Authority.RecordedThrough = lateSnapshot.ObservedAt
+	freshAfterDelay, e := pub.Sign(ctx, cfg, lateSnapshot, successor)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = pt.TransitionAnchor(checkpoint, lateBefore, lateAfter, old.Trust.JWS, old.Status.JWS, freshAfterDelay.Trust.JWS, freshAfterDelay.Status.JWS); e != nil {
+		t.Fatal("interrupted historical predecessor handoff failed", e)
+	}
+	if _, e = pt.TransitionAnchor(checkpoint, lateBefore, lateAfter, old.Trust.JWS+"x", old.Status.JWS, freshAfterDelay.Trust.JWS, freshAfterDelay.Status.JWS); e == nil {
+		t.Fatal("tampered historical predecessor accepted")
 	}
 	if _, e = pt.TransitionAnchor([]byte(`{}`), before, after, old.Trust.JWS, old.Status.JWS, next.Trust.JWS, next.Status.JWS); e == nil {
 		t.Fatal("missing installed history was initialized")
