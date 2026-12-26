@@ -12,7 +12,7 @@ type TransitionCheckpoints struct {
 
 // TransitionAnchor is explicit verifier-owner preparation, never a verification
 // fallback. Both pins are independently installed operator configuration. It
-// authenticates retained history, the last current predecessor pair, and the
+// authenticates retained history, the exact final predecessor pair, and the
 // first current successor pair. The caller must retain the old record/archive;
 // this function cannot mutate installed state, change a pin or grant authority.
 func TransitionAnchor(checkpoint []byte, before, after Input, oldTrust, oldStatus, trust, status string) (TransitionCheckpoints, error) {
@@ -37,8 +37,15 @@ func TransitionAnchor(checkpoint []byte, before, after Input, oldTrust, oldStatu
 	if e != nil {
 		return TransitionCheckpoints{}, invalid
 	}
-	old, e := ObservePublication(oldTrust, oldStatus, before.Anchor, before.Policy, state)
-	if e != nil || !transitionAdvances(old, retained) {
+	// The publisher has already moved to the independently installed successor.
+	// Its exact final predecessor is historical continuity evidence, not a current
+	// reliance result. Resumption must not require signing a fresh old-root pair.
+	old, e := InspectPublication(oldTrust, oldStatus, before.Anchor, before.Policy, true)
+	if e != nil || !transitionAdvances(old, retained) || old.TrustVersion < before.Policy.MinTrustVersion || old.StatusVersion < before.Policy.MinStatusVersion {
+		return TransitionCheckpoints{}, invalid
+	}
+	sc := scope(before)
+	if !state.retain(sc+"/trust", oldTrust, old.TrustVersion, old.TrustIat, before.Policy.MinTrustVersion) || state.retainStatus(sc+"/trust", oldTrust, sc+"/status/"+old.StatusURI, oldStatus, old.StatusVersion, old.StatusIat, before.Policy.MinStatusVersion) != "RETAINED" {
 		return TransitionCheckpoints{}, invalid
 	}
 	// The new independently installed profile carries the cross-root floors
