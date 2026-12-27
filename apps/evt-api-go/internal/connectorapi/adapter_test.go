@@ -239,3 +239,40 @@ func TestFreeUsageBudgetIsBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestListedToolsExplicitlyDeclareRequiredMarketplaceHints(t *testing.T) {
+	ts, _, _ := setup(t)
+	session := connect(t, ts, "synthetic-full")
+	list, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range list.Tools {
+		raw, err := json.Marshal(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire struct {
+			Annotations map[string]json.RawMessage `json:"annotations"`
+		}
+		if err := json.Unmarshal(raw, &wire); err != nil {
+			t.Fatal(err)
+		}
+		for _, hint := range []string{"readOnlyHint", "openWorldHint", "destructiveHint"} {
+			value, exists := wire.Annotations[hint]
+			if !exists {
+				t.Errorf("%s omits required marketplace annotation %s", tool.Name, hint)
+				continue
+			}
+			var actual bool
+			if err := json.Unmarshal(value, &actual); err != nil {
+				t.Errorf("%s %s is not boolean", tool.Name, hint)
+				continue
+			}
+			expected := hint == "readOnlyHint" && tool.Name == "get_verification_request"
+			if actual != expected {
+				t.Errorf("%s %s = %v, want %v", tool.Name, hint, actual, expected)
+			}
+		}
+	}
+}

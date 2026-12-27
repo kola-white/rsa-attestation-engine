@@ -51,3 +51,16 @@ func TestPrivateArtifactsRefuseSymlinkPermissionsAndOverwrite(t *testing.T) {
 		t.Fatal("public artifact")
 	}
 }
+
+func TestApprovedSignerPathPreservesFixedOwnerSelection(t *testing.T) {
+	for _, path := range []string{"/opt/cvera/secrets/issuer-prod-2026-12.pem", "/opt/cvera/secrets/issuer-reviewer-2026-12-26.pem"} {
+		if !approvedSignerPath(path) {
+			t.Errorf("registered fixed signer path rejected: %s", path)
+		}
+	}
+	for _, path := range []string{"", "issuer-reviewer-2026-12-26.pem", "/tmp/issuer-reviewer-2026-12-26.pem", "/opt/cvera/secrets/../secrets/issuer-reviewer-2026-12-26.pem", "/opt/cvera/secrets/arbitrary.pem", "/opt/cvera/secrets/issuer-reviewer-2026-12-26.pem/child"} {
+		if approvedSignerPath(path) {
+			t.Errorf("unapproved or noncanonical signer path accepted: %s", path)
+		}
+	}
+}
