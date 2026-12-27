@@ -125,6 +125,15 @@ func connection(raw, password string) (*pgxpool.Config, error) {
 	}
 	return c, nil
 }
+
+// Keep signer selection owner-installed and finite; no arbitrary path, API input
+// or credential lifetime override is accepted. Native registration and authority
+// checks still decide eligibility for the exact consented lifecycle plan.
+func approvedSignerPath(path string) bool {
+	return path == "/opt/cvera/secrets/issuer-prod-2026-12.pem" ||
+		path == "/opt/cvera/secrets/issuer-reviewer-2026-12-26.pem"
+}
+
 func run(ctx context.Context, args []string) error {
 	if os.Geteuid() != 0 || len(args) != 2 || (args[0] != "execute" && args[0] != "reconcile" && args[0] != "check") {
 		return lc.ErrDenied
@@ -158,7 +167,7 @@ func run(ctx context.Context, args []string) error {
 		return e
 	}
 	var config configuration
-	if json.Unmarshal(configRaw, &config) != nil || config.SignerPath != "/opt/cvera/secrets/issuer-prod-2026-12.pem" {
+	if json.Unmarshal(configRaw, &config) != nil || !approvedSignerPath(config.SignerPath) {
 		return lc.ErrDenied
 	}
 	// No secret can enter argv, environment or output. The sole stdin schema is
