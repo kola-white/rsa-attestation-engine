@@ -14,7 +14,11 @@ import (
 	"github.com/ory/fosite"
 )
 
-type OAuthStore struct{ State cs.Store }
+type OAuthStore struct {
+	State      cs.Store
+	registered map[string]RegisteredClient
+	resource   string
+}
 
 func stateError(err error) error {
 	if errors.Is(err, cs.ErrNotFound) {
@@ -38,6 +42,21 @@ func decode(raw []byte, value any) error {
 }
 func (s *OAuthStore) GetClient(ctx context.Context, id string) (fosite.Client, error) {
 	r, e := s.State.Get(ctx, "client", id)
+	if c, known := s.registered[id]; known {
+		if !c.Enabled || (e == nil && !r.Active) {
+			return nil, fosite.ErrNotFound
+		}
+		if e != nil && !errors.Is(e, cs.ErrNotFound) {
+			return nil, stateError(e)
+		}
+		if e == nil {
+			var lease fosite.DefaultClient
+			if decode(r.Value, &lease) != nil || lease.ID != id || !lease.Public || len(lease.Secret) != 0 {
+				return nil, fosite.ErrNotFound
+			}
+		}
+		return registeredDefault(c, s.resource), nil
+	}
 	if e != nil {
 		return nil, stateError(e)
 	}
@@ -117,7 +136,19 @@ func (s *OAuthStore) CreateAccessTokenSession(ctx context.Context, key string, r
 		return fosite.ErrServerError
 	}
 	client, e := s.State.Get(ctx, "client", value.Client)
-	if e != nil || !client.Active {
+	if errors.Is(e, cs.ErrNotFound) {
+		registered, known := s.registered[value.Client]
+		if !known || !registered.Enabled {
+			return fosite.ErrServerError
+		}
+		b, err := json.Marshal(registeredDefault(registered, s.resource))
+		if err != nil {
+			return fosite.ErrServerError
+		}
+		// A validated refresh grant may renew its finite SQL lease; public
+		// registration alone never creates a token or an account connection.
+		client = cs.Record{Kind: "client", Key: value.Client, Subject: value.Client, RequestID: value.Client, Active: true, Value: b}
+	} else if e != nil || !client.Active {
 		return fosite.ErrServerError
 	}
 	for _, rec := range []cs.Record{integration, client} {

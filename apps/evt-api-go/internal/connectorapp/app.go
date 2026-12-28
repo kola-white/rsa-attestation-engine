@@ -60,7 +60,7 @@ func New(path string, d Dependencies) (*App, error) {
 		return nil, ErrConfig
 	}
 	ready := func(ctx context.Context) bool { return EpochAllowed(f) && state.Ready(ctx, pa.Genuine) }
-	auth, e := ca.New(ca.Config{Origin: f.Origin, Resource: f.Origin + "/mcp", LoginURL: f.LoginURL, Secret: c.oauthSecret, State: state, BrowserAccount: identity.Browser, AccountActive: identity.Active})
+	auth, e := ca.New(ca.Config{Origin: f.Origin, Resource: f.Origin + "/mcp", LoginURL: f.LoginURL, Secret: c.oauthSecret, State: state, RegisteredClients: f.RegisteredClients, BrowserAccount: identity.Browser, AccountActive: identity.Active})
 	if e != nil {
 		return nil, ErrConfig
 	}
