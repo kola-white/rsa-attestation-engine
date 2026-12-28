@@ -309,6 +309,11 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id + "." + csrf, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 120})
 	headers(w)
+	// Native form POSTs under no-referrer send Origin: null. Preserve the
+	// HTTPS origin for the strict consent Origin check, without disclosing
+	// the authorization path or query in Referer. Other responses retain
+	// no-referrer; null and foreign consent origins remain forbidden.
+	w.Header().Set("Referrer-Policy", "strict-origin")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = consentPage.Execute(w, map[string]string{"Callback": ar.GetRedirectURI().Host, "Pending": id, "CSRF": csrf})
 }

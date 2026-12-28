@@ -35,6 +35,11 @@ type fixture struct {
 
 func setup(t *testing.T) fixture {
 	t.Helper()
+	return setupWithHandler(t, nil)
+}
+
+func setupWithHandler(t *testing.T, wrap func(http.Handler) http.Handler) fixture {
+	t.Helper()
 	db := connectortest.Postgres(t)
 	state, e := cs.NewSQL(db.Runtime, bytes.Repeat([]byte{3}, 32), db.Epoch)
 	if e != nil {
@@ -55,7 +60,11 @@ func setup(t *testing.T) fixture {
 	}
 	mux := http.NewServeMux()
 	s.Register(mux)
-	ts.Config.Handler = mux
+	var handler http.Handler = mux
+	if wrap != nil {
+		handler = wrap(handler)
+	}
+	ts.Config.Handler = handler
 	client := ts.Client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	client.Jar, _ = cookiejar.New(nil)
@@ -273,8 +282,10 @@ func TestOAuthCSRFAccountBindingAndExplicitRevocation(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if status := post("https://evil.invalid", account, form); status != 403 {
-		t.Fatal("foreign origin", status)
+	for _, origin := range []string{"", "null", "https://evil.invalid"} {
+		if status := post(origin, account, form); status != 403 {
+			t.Fatal("missing, null or foreign origin accepted", origin, status)
+		}
 	}
 	bad := url.Values{"pending": form["pending"], "csrf": {strings.Repeat("x", 43)}, "decision": {"allow"}}
 	if status := post(f.tls.URL, account, bad); status != 403 {
