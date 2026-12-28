@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	ca "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorauth"
 	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	pt "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/portabletrust"
@@ -26,23 +27,24 @@ import (
 var ErrConfig = errors.New("MCP03_PROTECTED_CONFIGURATION_UNAVAILABLE")
 
 type FileConfig struct {
-	Version        int                  `json:"version"`
-	Origin         string               `json:"origin"`
-	LoginURL       string               `json:"loginURL"`
-	AllowedOrigins []string             `json:"allowedOrigins"`
-	Epoch          string               `json:"epoch"`
-	FenceFile      string               `json:"fenceFile"`
-	Generation     string               `json:"generation"`
-	StateKey       string               `json:"stateKey"`
-	OAuthSecret    string               `json:"oauthSecret"`
-	ReferenceKey   string               `json:"referenceKey"`
-	RequestKeyFile string               `json:"requestKeyFile"`
-	RequestKID     string               `json:"requestKID"`
-	RequestFrom    time.Time            `json:"requestFrom"`
-	RequestUntil   time.Time            `json:"requestUntil"`
-	Trust          pt.Input             `json:"trust"`
-	StatusURL      string               `json:"statusURL"`
-	UsageCohorts   map[string]cu.Cohort `json:"usageCohorts,omitempty"`
+	Version           int                   `json:"version"`
+	Origin            string                `json:"origin"`
+	LoginURL          string                `json:"loginURL"`
+	AllowedOrigins    []string              `json:"allowedOrigins"`
+	Epoch             string                `json:"epoch"`
+	FenceFile         string                `json:"fenceFile"`
+	Generation        string                `json:"generation"`
+	StateKey          string                `json:"stateKey"`
+	OAuthSecret       string                `json:"oauthSecret"`
+	ReferenceKey      string                `json:"referenceKey"`
+	RequestKeyFile    string                `json:"requestKeyFile"`
+	RequestKID        string                `json:"requestKID"`
+	RequestFrom       time.Time             `json:"requestFrom"`
+	RequestUntil      time.Time             `json:"requestUntil"`
+	Trust             pt.Input              `json:"trust"`
+	StatusURL         string                `json:"statusURL"`
+	UsageCohorts      map[string]cu.Cohort  `json:"usageCohorts,omitempty"`
+	RegisteredClients []ca.RegisteredClient `json:"registeredClients,omitempty"`
 }
 type loaded struct {
 	file                                FileConfig
@@ -94,6 +96,14 @@ func load(path string) (loaded, error) {
 		return loaded{}, ErrConfig
 	}
 	c := out.file
+	if ca.ValidateRegisteredClients(c.RegisteredClients) != nil {
+		return loaded{}, ErrConfig
+	}
+	for _, client := range c.RegisteredClients {
+		if client.ID == c.StateKey || client.ID == c.OAuthSecret || client.ID == c.ReferenceKey {
+			return loaded{}, ErrConfig
+		}
+	}
 	if c.Version != 1 || !origin(c.Origin) || !publicURI(c.LoginURL) || !publicURI(c.StatusURL) || !publicURI(c.Trust.Policy.TrustURI) || c.StatusURL == c.Trust.Policy.TrustURI || len(c.AllowedOrigins) > 8 || len(c.Generation) < 16 || len(c.Generation) > 128 || len(c.Epoch) < 16 || len(c.Epoch) > 128 || !strings.HasPrefix(c.RequestKID, "mcp03-request-") || len(c.RequestKID) > 128 {
 		return loaded{}, ErrConfig
 	}

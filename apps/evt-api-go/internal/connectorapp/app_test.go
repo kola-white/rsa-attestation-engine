@@ -18,6 +18,7 @@ import (
 
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/auth"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/config"
+	ca "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorauth"
 	"github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectortest"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	pt "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/portabletrust"
@@ -189,5 +190,35 @@ func TestComposedApplicationMaintainsGenuineHoldAndExistingAccountBoundary(t *te
 	a.ServeHTTP(w, r)
 	if w.Code != 503 || !strings.Contains(w.Body.String(), "RECOVERY_FENCED") {
 		t.Fatal("old process ignored external recovery fence", w.Code)
+	}
+}
+
+func TestProtectedOwnerConfigValidatesNonSecretRegisteredClients(t *testing.T) {
+	path, f := protectedFixture(t)
+	f.RegisteredClients = []ca.RegisteredClient{{ID: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{6}, 32)), RedirectURIs: []string{"https://verifier.invalid/callback"}, Enabled: true}}
+	writeConfig(t, path, f)
+	validated, _, e := ControlConfig(path)
+	if e != nil || len(validated.RegisteredClients) != 1 {
+		t.Fatal("native owner consumer did not validate public registry")
+	}
+	original := f.RegisteredClients[0].ID
+	for _, secret := range []string{f.StateKey, f.OAuthSecret, f.ReferenceKey} {
+		f.RegisteredClients[0].ID = secret
+		writeConfig(t, path, f)
+		if _, e = load(path); e == nil {
+			t.Fatal("private key material accepted as public identifier")
+		}
+	}
+	f.RegisteredClients[0].ID = original
+	raw, _ := json.Marshal(f)
+	var doc map[string]any
+	json.Unmarshal(raw, &doc)
+	doc["registeredClients"].([]any)[0].(map[string]any)["clientSecret"] = "synthetic-forbidden-field"
+	raw, _ = json.Marshal(doc)
+	if e = os.WriteFile(path, raw, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = load(path); e == nil {
+		t.Fatal("private client secret field accepted")
 	}
 }

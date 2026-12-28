@@ -40,6 +40,11 @@ func setup(t *testing.T) fixture {
 
 func setupWithHandler(t *testing.T, wrap func(http.Handler) http.Handler) fixture {
 	t.Helper()
+	return setupConfigured(t, wrap, nil)
+}
+
+func setupConfigured(t *testing.T, wrap func(http.Handler) http.Handler, registered []RegisteredClient) fixture {
+	t.Helper()
 	db := connectortest.Postgres(t)
 	state, e := cs.NewSQL(db.Runtime, bytes.Repeat([]byte{3}, 32), db.Epoch)
 	if e != nil {
@@ -47,7 +52,7 @@ func setupWithHandler(t *testing.T, wrap func(http.Handler) http.Handler) fixtur
 	}
 	ts := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(ts.Close)
-	s, e := New(Config{Origin: ts.URL, Resource: ts.URL + "/mcp", LoginURL: "https://cvera.invalid/login", Secret: bytes.Repeat([]byte{9}, 32), State: state,
+	s, e := New(Config{Origin: ts.URL, Resource: ts.URL + "/mcp", LoginURL: "https://cvera.invalid/login", Secret: bytes.Repeat([]byte{9}, 32), State: state, RegisteredClients: registered,
 		BrowserAccount: func(r *http.Request) (string, error) {
 			if r.Header.Get("X-Synthetic-Test-Account") == account {
 				return account, nil

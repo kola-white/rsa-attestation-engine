@@ -36,6 +36,7 @@ type Config struct {
 	Origin, Resource, LoginURL string
 	Secret                     []byte
 	State                      cs.Store
+	RegisteredClients          []RegisteredClient
 	// Browser identity is obtained from the existing active login session. A
 	// connector token, query parameter or tool argument cannot establish it.
 	BrowserAccount         func(*http.Request) (string, error)
@@ -65,7 +66,18 @@ func New(cfg Config) (*Server, error) {
 	if e != nil || login.Scheme != "https" || login.Host == "" || login.User != nil || login.Fragment != "" {
 		return nil, cs.ErrUnavailable
 	}
-	s := &Server{cfg: cfg, store: &OAuthStore{cfg.State}, limit: rate.NewLimiter(4, 32), registrationLimit: rate.NewLimiter(rate.Every(time.Minute), 4)}
+	if ValidateRegisteredClients(cfg.RegisteredClients) != nil {
+		return nil, cs.ErrUnavailable
+	}
+	registered := make(map[string]RegisteredClient, len(cfg.RegisteredClients))
+	for _, c := range cfg.RegisteredClients {
+		if c.ID == base64.RawURLEncoding.EncodeToString(cfg.Secret) {
+			return nil, cs.ErrUnavailable
+		}
+		c.RedirectURIs = append([]string(nil), c.RedirectURIs...)
+		registered[c.ID] = c
+	}
+	s := &Server{cfg: cfg, store: &OAuthStore{State: cfg.State, registered: registered, resource: cfg.Resource}, limit: rate.NewLimiter(4, 32), registrationLimit: rate.NewLimiter(rate.Every(time.Minute), 4)}
 	f := &fosite.Config{GlobalSecret: append([]byte(nil), cfg.Secret...), AccessTokenLifespan: time.Hour, AuthorizeCodeLifespan: 2 * time.Minute, RefreshTokenLifespan: 30 * 24 * time.Hour, EnforcePKCE: true, EnforcePKCEForPublicClients: true, EnablePKCEPlainChallengeMethod: false, MinParameterEntropy: 16, TokenEntropy: 32, RefreshTokenScopes: []string{"offline_access"}, ScopeStrategy: fosite.ExactScopeStrategy, AudienceMatchingStrategy: fosite.ExactAudienceMatchingStrategy, SendDebugMessagesToClients: false}
 	// Only the advertised public-client "none" method is installed. Do not
 	// dispatch to the SDK's optional JWT/JWK authentication strategy, even if a
@@ -385,12 +397,11 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 	tenant := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	integration := Integration{tenant, account, ar.GetClient().GetID()}
 	b, _ := json.Marshal(integration)
-	clientRecord, e := s.cfg.State.Get(tx, "client", ar.GetClient().GetID())
+	clientRecord, e := s.consentClientRecord(tx, ar.GetClient())
 	if e != nil || !clientRecord.Active {
 		fail(w, 400, "invalid_client")
 		return
 	}
-	clientRecord.Expires = time.Now().Add(30 * 24 * time.Hour)
 	if e = s.cfg.State.Put(tx, clientRecord); e != nil {
 		fail(w, 503, "temporarily_unavailable")
 		return
@@ -520,6 +531,10 @@ func (s *Server) verifyToken(ctx context.Context, token string, r *http.Request)
 	}
 	use, req, e := s.provider.IntrospectToken(ctx, token, fosite.AccessToken, &fosite.DefaultSession{}, VerifyScope)
 	if e != nil || use != fosite.AccessToken || req == nil || !slices.Equal([]string(req.GetGrantedAudience()), []string{s.cfg.Resource}) {
+		return nil, ma.ErrInvalidToken
+	}
+	// Enforce current registration/retirement as well as the finite stored grant.
+	if _, err := s.store.GetClient(ctx, req.GetClient().GetID()); err != nil {
 		return nil, ma.ErrInvalidToken
 	}
 	session, ok := req.GetSession().(*fosite.DefaultSession)

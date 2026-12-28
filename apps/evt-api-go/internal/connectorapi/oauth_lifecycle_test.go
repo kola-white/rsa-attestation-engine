@@ -26,6 +26,16 @@ import (
 // holder consent. It uses the real encrypted SQL store, OAuth server and MCP
 // adapter; only the existing-account login and unused workflow are synthetic.
 func TestExpiredRegistrationReplacementThroughOAuthAndMCPDiscovery(t *testing.T) {
+	for _, governed := range []bool{false, true} {
+		name := "anonymous-DCR"
+		if governed {
+			name = "governed-public-registration"
+		}
+		t.Run(name, func(t *testing.T) { oauthLifecycle(t, governed) })
+	}
+}
+
+func oauthLifecycle(t *testing.T, governed bool) {
 	ctx := context.Background()
 	db := connectortest.Postgres(t)
 	state, err := cs.NewSQL(db.Runtime, bytes.Repeat([]byte{7}, 32), db.Epoch)
@@ -38,7 +48,12 @@ func TestExpiredRegistrationReplacementThroughOAuthAndMCPDiscovery(t *testing.T)
 	const account = "ff000000-0000-4000-8000-000000000001"
 	const expectedState = "fresh_authorization_state_32_chars"
 	callback := ts.URL + "/synthetic/callback"
-	oauth, err := ca.New(ca.Config{Origin: ts.URL, Resource: ts.URL + "/mcp", LoginURL: ts.URL + "/synthetic/login", Secret: bytes.Repeat([]byte{8}, 32), State: state,
+	var registrations []ca.RegisteredClient
+	governedID := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{6}, 32))
+	if governed {
+		registrations = []ca.RegisteredClient{{ID: governedID, RedirectURIs: []string{callback}, Enabled: true}}
+	}
+	oauth, err := ca.New(ca.Config{Origin: ts.URL, Resource: ts.URL + "/mcp", LoginURL: ts.URL + "/synthetic/login", Secret: bytes.Repeat([]byte{8}, 32), State: state, RegisteredClients: registrations,
 		BrowserAccount: func(r *http.Request) (string, error) {
 			c, e := r.Cookie("synthetic_session")
 			if e != nil || c.Value != account {
@@ -132,7 +147,10 @@ func TestExpiredRegistrationReplacementThroughOAuthAndMCPDiscovery(t *testing.T)
 	if count, err := state.Prune(ctx); err != nil || count < 1 {
 		t.Fatal("native expired registration pruning")
 	}
-	newID := register()
+	newID := governedID
+	if !governed {
+		newID = register()
+	}
 	if newID == oldID {
 		t.Fatal("registration identifier reused")
 	}
