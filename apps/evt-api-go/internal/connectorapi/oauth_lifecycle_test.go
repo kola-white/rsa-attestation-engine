@@ -216,11 +216,12 @@ func TestExpiredRegistrationReplacementThroughOAuthAndMCPDiscovery(t *testing.T)
 	}
 	updated := exchange(url.Values{"client_id": {newID}, "grant_type": {"refresh_token"}, "refresh_token": {refresh}, "resource": {ts.URL + "/mcp"}})
 	resource, _ := http.NewRequest("POST", ts.URL+"/mcp", nil)
-	if _, err = oauth.TokenVerifier(ctx, updated["access_token"].(string), resource); err != nil {
-		t.Fatal("refreshed grant rejected")
+	info, err := oauth.TokenVerifier(ctx, updated["access_token"].(string), resource)
+	if err != nil || info == nil || info.UserID == account || !info.Expiration.After(time.Now()) || info.Expiration.After(time.Now().Add(61*time.Minute)) {
+		t.Fatal("refreshed scoped grant rejected or lifetime changed")
 	}
-	if _, err = oauth.TokenVerifier(ctx, access, resource); err == nil {
-		t.Fatal("rotated prior access token accepted")
+	if updated["refresh_token"] == refresh {
+		t.Fatal("refresh token did not rotate")
 	}
 	workflow.mu.Lock()
 	defer workflow.mu.Unlock()
