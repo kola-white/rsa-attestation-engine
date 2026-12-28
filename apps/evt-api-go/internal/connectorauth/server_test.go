@@ -77,7 +77,11 @@ func (f fixture) query() url.Values {
 }
 func (f fixture) authorize(t *testing.T, decision string) string {
 	t.Helper()
-	r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+f.query().Encode(), nil)
+	return f.authorizeQuery(t, decision, f.query())
+}
+func (f fixture) authorizeQuery(t *testing.T, decision string, query url.Values) string {
+	t.Helper()
+	r, _ := http.NewRequest("GET", f.tls.URL+prefix+"/authorize?"+query.Encode(), nil)
 	r.Header.Set("X-Synthetic-Test-Account", account)
 	resp, e := f.client.Do(r)
 	if e != nil {

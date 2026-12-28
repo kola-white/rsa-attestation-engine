@@ -245,13 +245,19 @@ func (s *Server) parseAuthorize(r *http.Request) (fosite.AuthorizeRequester, err
 	if e != nil {
 		return nil, fosite.ErrInvalidRequest
 	}
-	if !only(q, "client_id", "redirect_uri", "response_type", "state", "scope", "resource", "code_challenge", "code_challenge_method") {
+	if !only(q, "client_id", "redirect_uri", "response_type", "state", "scope", "resource", "code_challenge", "code_challenge_method", "ui_locales") {
 		return nil, fosite.ErrInvalidRequest
 	}
 	for _, v := range q {
 		if len(v) != 1 {
 			return nil, fosite.ErrInvalidRequest
 		}
+	}
+	// OpenAI sends this optional display-language preference. The current UI
+	// falls back to English; the hint supplies no account, scope, redirect or
+	// consent authority. Keep it scalar and bounded, and never render it.
+	if locales := q.Get("ui_locales"); len(locales) > 256 || strings.IndexFunc(locales, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return nil, fosite.ErrInvalidRequest
 	}
 	challenge, err := base64.RawURLEncoding.DecodeString(q.Get("code_challenge"))
 	if err != nil || len(challenge) != 32 || base64.RawURLEncoding.EncodeToString(challenge) != q.Get("code_challenge") || q.Get("resource") != s.cfg.Resource || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" {
