@@ -37,6 +37,13 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(impact.requires_api(paths))
         self.assertTrue(impact.requires_api(paths+['apps/evt-api-go/internal/portabletrust/transition.go']))
 
+    def test_isolated_marketplace_harness_and_test_fixture_do_not_restart_api(self):
+        paths=['apps/evt-api-go/operations/marketplace-synthetic-acceptance.py',
+               'apps/evt-api-go/operations/test_marketplace_synthetic_acceptance.py',
+               'apps/evt-api-go/internal/presentationaccess/marketplace_cases_test.go']
+        self.assertFalse(impact.requires_api(paths))
+        self.assertTrue(impact.requires_api(paths+['apps/evt-api-go/internal/presentationaccess/context.go']))
+
 
 if __name__ == "__main__":
     unittest.main()
