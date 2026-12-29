@@ -10,7 +10,10 @@ import subprocess
 
 
 def requires_api(paths):
-    operational_only = {".github/workflows/main.yml", ".github/workflows/publish.yml",
+    operational_only = {"apps/evt-api-go/operations/marketplace-synthetic-acceptance.py",
+                        "apps/evt-api-go/operations/test_marketplace_synthetic_acceptance.py",
+                        "apps/evt-api-go/internal/presentationaccess/marketplace_cases_test.go",
+                        ".github/workflows/main.yml", ".github/workflows/publish.yml",
                         "apps/evt-api-go/operations/managed-recovery.py",
                         "apps/evt-api-go/operations/test_managed_recovery.py",
                         "apps/evt-api-go/operations/mcp03-owner-dispatch.py",

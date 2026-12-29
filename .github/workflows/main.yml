@@ -82,6 +82,9 @@ jobs:
           set -o pipefail
           go test ./... -count=1 -timeout=300s 2>&1 | tee ../../.ci-evidence/go-tests.txt
 
+      - name: Validate synthetic marketplace evidence boundaries
+        run: PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_marketplace_synthetic_acceptance.py
+
       - name: Validate bounded recovery controls
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 apps/evt-api-go/operations/test_recurring_recovery.py
