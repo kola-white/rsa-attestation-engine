@@ -45,6 +45,14 @@ cannot invent another approval. Lost state, stale/rolled-back trust, expired key
 revocation, disabled control or uncertain state holds the affected operation.
 No automatic initialization or review-marker clearance exists.
 
+Owner recovery and pin transitions authenticate sample records but exclude them
+from genuine public-pin selection. Unknown extra genuine trust records still
+fail closed. A pin transition preserves sample ciphertext unchanged. Full epoch
+recovery retains its protected archive and holds the old sample generation;
+it cannot silently restore automated participation from an earlier replay ledger.
+After actual recovery, use an explicit fresh bounded sample generation while
+preserving the archived history. Genuine history and recovery rules remain intact.
+
 ## Reviewer procedure
 
 After the existing marketplace OAuth configuration issue is resolved:

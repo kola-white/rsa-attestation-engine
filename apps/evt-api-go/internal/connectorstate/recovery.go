@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 )
 
@@ -27,6 +28,37 @@ type SealedRecord struct {
 }
 
 func recoveryHash(raw []byte) string { b := sha256.Sum256(raw); return hex.EncodeToString(b[:]) }
+
+var reviewerGeneration = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
+// A private synthetic checkpoint is not a genuine public trust pin. Recognize
+// only the exact existing partition and consistent opaque metadata; malformed
+// lookalikes remain unexpected trust records and fail the genuine selector.
+// The caller still authenticates every record with the outer storage cipher.
+func reviewerTrustRecord(r Record) bool {
+	if r.Kind != "trust" {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.Key, ReviewerSamplePrefix)
+	if !ok {
+		return false
+	}
+	generation, key, ok := strings.Cut(rest, "/")
+	if !ok || !reviewerGeneration.MatchString(generation) || len(key) > 160 || !identifier.MatchString(key) {
+		return false
+	}
+	prefix := ReviewerSamplePrefix + generation + "/"
+	for _, field := range []string{r.Subject, r.RequestID} {
+		if field == "" {
+			continue
+		}
+		value, ok := strings.CutPrefix(field, prefix)
+		if !ok || len(value) > 160 || !identifier.MatchString(value) {
+			return false
+		}
+	}
+	return true
+}
 
 func (s *SQLStore) ownerRecoveryTX(ctx context.Context) (*sql.Tx, error) {
 	tx, e := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -104,7 +136,7 @@ func (s *SQLStore) RecoveryTrust(a RecoveryArchive, key string) ([]byte, error) 
 		}
 		// Governed pin transitions retain predecessor records as inactive
 		// history. Authenticate them, but never use them as a current pin.
-		if !v.Record.Active {
+		if !v.Record.Active || reviewerTrustRecord(v.Record) {
 			if _, e := s.open(v.Record, v.Ciphertext); e != nil {
 				return nil, e
 			}
@@ -207,7 +239,7 @@ func (s *SQLStore) RecoverHeld(ctx context.Context, next *SQLStore, archive Reco
 			return "", ErrConflict
 		}
 		seen[id] = true
-		if r.Kind == "trust" && r.Active {
+		if r.Kind == "trust" && r.Active && !reviewerTrustRecord(r) {
 			if foundTrust || r.Key != trustKey || !r.Active {
 				return "", ErrConflict
 			}

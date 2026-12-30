@@ -40,7 +40,7 @@ func NewScopedStore(base cs.Store, generation string, key []byte) (*ScopedStore,
 	if err != nil {
 		return nil, cs.ErrUnavailable
 	}
-	return &ScopedStore{base: base, prefix: "review-sample/" + generation + "/", aead: aead}, nil
+	return &ScopedStore{base: base, prefix: cs.ReviewerSamplePrefix + generation + "/", aead: aead}, nil
 }
 func sampleKind(kind string) bool {
 	switch kind {
