@@ -45,6 +45,7 @@ type FileConfig struct {
 	StatusURL         string                `json:"statusURL"`
 	UsageCohorts      map[string]cu.Cohort  `json:"usageCohorts,omitempty"`
 	RegisteredClients []ca.RegisteredClient `json:"registeredClients,omitempty"`
+	ReviewerSample    *ReviewerSampleConfig `json:"reviewerSample,omitempty"`
 }
 type loaded struct {
 	file                                FileConfig
@@ -157,6 +158,9 @@ func load(path string) (loaded, error) {
 		return loaded{}, ErrConfig
 	}
 	out.signer = k
+	if validateSampleConfig(c, out) != nil {
+		return loaded{}, ErrConfig
+	}
 	return out, nil
 }
 
@@ -166,6 +170,11 @@ func ControlConfig(path string) (FileConfig, []byte, error) {
 	c, e := load(path)
 	if e != nil {
 		return FileConfig{}, nil, e
+	}
+	if c.file.ReviewerSample != nil && c.file.ReviewerSample.Enabled {
+		if _, _, _, e = loadSample(c); e != nil {
+			return FileConfig{}, nil, ErrConfig
+		}
 	}
 	return c.file, append([]byte(nil), c.stateKey...), nil
 }

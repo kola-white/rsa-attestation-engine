@@ -165,6 +165,14 @@ def analyse(data, env, now):
                                ("Machine-writer authorization", WRITER_EXPIRY, "Authorization expires by enforceable boundary. Establish the next bounded authorization or retire the writers; do not extend privileged access indefinitely.")):
         due = stamp(date)
         actions.append({"due": due, "text": f"{label}: {text}", "owner": "Nicholas Whitehouse / Codex"})
+    if env.get("MCP_EXPECT_REVIEWER_SAMPLE") == "1":
+        try:
+            until = stamp(env["REVIEWER_SAMPLE_VALID_UNTIL_UTC"])
+            security.append(f"Synthetic reviewer capability: bounded sample authority ends {utc(until)}; it grants no genuine disclosure or issuance authority.")
+            actions.append({"due": until - timedelta(days=7), "text": "Rotate the bounded synthetic reviewer fixture through the approved isolated installation procedure before its recorded expiry; preserve retained state and genuine authority.", "owner": "Codex; Nicholas Whitehouse accountable"})
+        except (KeyError, TypeError, ValueError):
+            security.append("Synthetic reviewer capability: authority expiry unknown; continuing reviewer availability is not established.")
+            actions.append({"due": now, "text": "Reconcile the synthetic reviewer authority deadline against the protected fixture; do not infer continuing availability.", "owner": "Codex; Nicholas Whitehouse accountable"})
     security.append("Validity dates are configured operational metadata, not a fresh adjudication of issuer authority. This report does not inspect private evidence or establish the absence of security incidents.")
     held = status["MCPReadiness"] == "Held / unmonitored"
     security.append("MCP-03 is reported held / unmonitored; activation remains gated." if held else "Connector readiness signal: " + status["MCPReadiness"] + ". A health signal alone never authorizes commercial activation.")

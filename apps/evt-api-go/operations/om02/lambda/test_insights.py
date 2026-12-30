@@ -54,6 +54,16 @@ class InsightsTests(unittest.TestCase):
         offset = dict(ENV, ISSUER_VALID_UNTIL_UTC="2026-12-21T10:35:00-08:00")
         self.assertTrue(any("Issuer signing key" in a["text"] and "OVERDUE" in a["text"] for a in i.analyse(snapshot(), offset, NOW)["actions"]))
 
+    def test_sample_rotation_deadline_is_explicit_without_new_metrics(self):
+        env = dict(ENV, MCP_EXPECT_REVIEWER_SAMPLE="1", REVIEWER_SAMPLE_VALID_UNTIL_UTC="2027-03-01T00:00:00Z")
+        report = i.analyse(snapshot(), env, NOW)
+        self.assertTrue(any("no genuine disclosure" in line for line in report["security"]))
+        action = next(a for a in report["actions"] if "bounded synthetic reviewer fixture" in a["text"])
+        self.assertEqual(action["due"], i.stamp(env["REVIEWER_SAMPLE_VALID_UNTIL_UTC"]) - timedelta(days=7))
+        del env["REVIEWER_SAMPLE_VALID_UNTIL_UTC"]
+        report = i.analyse(snapshot(), env, NOW)
+        self.assertTrue(any("authority expiry unknown" in line for line in report["security"]))
+
     def test_no_trend_from_partial_history(self):
         d = snapshot(); d["signals"]["API"]["history"] = [point(1, NOW - timedelta(hours=2))]
         r = i.analyse(d, ENV, NOW)

@@ -53,6 +53,7 @@ type Selection struct {
 	Synthetic       bool
 }
 type Config struct {
+	OperationGate                         chan struct{} // Trusted process-wide gate; never an HTTP/tool input.
 	Origin, Portal, Mode, Generation, KID string
 	ReferenceKey                          []byte
 	Signer                                *rsa.PrivateKey
@@ -89,6 +90,9 @@ type Transaction struct {
 	Outcome                                                                                                     *Outcome `json:"outcome,omitempty"`
 }
 type Created struct {
+	Synthetic       bool   `json:"synthetic,omitempty"`
+	Participant     string `json:"participant,omitempty"`
+	Notice          string `json:"notice,omitempty"`
 	Contract        string `json:"contract"`
 	TransactionRef  string `json:"transactionRef"`
 	HolderURL       string `json:"holderURL"`
@@ -150,10 +154,20 @@ func New(c Config) (*Service, error) {
 	if e != nil {
 		return nil, ErrState
 	}
-	return &Service{c, make(chan struct{}, 1), string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub}))}, nil
+	gate := c.OperationGate
+	if gate == nil {
+		gate = make(chan struct{}, 1)
+	}
+	if cap(gate) != 1 {
+		return nil, ErrState
+	}
+	return &Service{c, gate, string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub}))}, nil
 }
 func (s *Service) ready(ctx context.Context) error {
-	if s.cfg.Mode == Genuine && !s.cfg.GenuineReady(ctx) {
+	// A hosted synthetic workflow may supply the same protected operational
+	// gate. Check it inside its native transaction too; synthetic trust never
+	// exempts persistent production operations from a withdrawn foundation.
+	if s.cfg.GenuineReady != nil && !s.cfg.GenuineReady(ctx) {
 		return ErrFoundation
 	}
 	now := s.cfg.Now()
@@ -321,8 +335,13 @@ func (s *Service) Create(ctx context.Context, tenant, idempotency, purpose strin
 }
 
 func (s *Service) observe(ctx context.Context, event, tenant string) error {
-	if s.cfg.Observe != nil && s.cfg.Observe(ctx, event, tenant, s.cfg.Now()) != nil {
-		return ErrState
+	if s.cfg.Observe != nil {
+		if e := s.cfg.Observe(ctx, event, tenant, s.cfg.Now()); e != nil {
+			if errors.Is(e, ErrBusy) {
+				return ErrBusy
+			}
+			return ErrState
+		}
 	}
 	return nil
 }
@@ -344,3 +363,6 @@ func (s *Service) Status(ctx context.Context, tenant, ref string) (Created, erro
 	}
 	return s.created(t), nil
 }
+
+// OperationGate is shared only by trusted in-process services.
+func (s *Service) OperationGate() chan struct{} { return s.gate }
