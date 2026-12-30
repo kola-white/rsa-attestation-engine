@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	app "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorapp"
 	"os"
 	"path/filepath"
 	"testing"
@@ -57,6 +59,16 @@ func TestOwnerJSONRejectsUnknownOrTrailingFields(t *testing.T) {
 		}
 		if readJSON(p, 1024, &v) == nil {
 			t.Fatal("ambiguous owner input accepted")
+		}
+	}
+}
+
+func TestSampleInstallerNeverUsesAdministrativeDatabaseAuthority(t *testing.T) {
+	for _, dsn := range []string{"postgres://cvera_migration_admin:synthetic@private-fixture.invalid/evt?sslmode=verify-full", "postgres://cvera_api_runtime:synthetic@private-fixture.invalid/other?sslmode=verify-full"} {
+		t.Setenv("MCP03_OWNER_DB_URL", dsn)
+		_, e := reviewerSample(context.Background(), "install-reviewer-sample", "/nonexistent", app.FileConfig{ReviewerSample: &app.ReviewerSampleConfig{Enabled: true}}, "", "", "", "")
+		if e == nil {
+			t.Fatal("sample installer accepted administrative or wrong-database authority")
 		}
 	}
 }

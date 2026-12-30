@@ -160,6 +160,8 @@ func run(ctx context.Context, args []string) (string, error) {
 	heldPath := f.String("held-intent", "", "prepared protected held-recovery intent")
 	previousTrustPath := f.String("previous-trust", "", "exact predecessor public trust")
 	previousStatusPath := f.String("previous-status", "", "exact predecessor public status")
+	sampleAccount := f.String("sample-account", "", "existing dedicated reviewer account UUID")
+	sampleFixture := f.String("sample-fixture", "", "new protected sample fixture")
 	operation := f.String("operation", "", "installed bounded owner operation UUID")
 	if f.Parse(args[1:]) != nil || f.NArg() != 0 {
 		return "", ctl.ErrIntent
@@ -167,6 +169,9 @@ func run(ctx context.Context, args []string) (string, error) {
 	c, key, e := app.ControlConfig(*configPath)
 	if e != nil {
 		return "", ctl.ErrIntent
+	}
+	if args[0] == "prepare-reviewer-sample" || args[0] == "install-reviewer-sample" {
+		return reviewerSample(ctx, args[0], *configPath, c, *output, *sampleFixture, *checkpointPath, *sampleAccount)
 	}
 	if args[0] == "validate-config" {
 		// Existing strict native consumer only; no DB access, state installation,

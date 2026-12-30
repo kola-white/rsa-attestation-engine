@@ -54,7 +54,16 @@ def probe(signal):
             raw = response.read(1025)
             if len(raw) > 1024:
                 return UNHEALTHY
-            return HEALTHY if json.loads(raw) == EXPECTED[signal] else UNHEALTHY
+            body = json.loads(raw)
+            if signal == "MCPReadiness" and (os.environ.get("MCP_EXPECT_REVIEWER_SAMPLE") == "1" or isinstance(body, dict) and "reviewerSample" in body):
+                if not isinstance(body, dict) or set(body) != {"ready", "reviewerSample"} or body["ready"] is not True:
+                    return UNHEALTHY
+                sample = body["reviewerSample"]
+                if not isinstance(sample, dict) or set(sample) != {"synthetic", "ready", "reviewRequired", "until"} or sample["synthetic"] is not True or sample["ready"] is not True or sample["reviewRequired"] is not False:
+                    return UNHEALTHY
+                until = datetime.fromisoformat(sample["until"].replace("Z", "+00:00"))
+                return HEALTHY if until.tzinfo is not None and until > datetime.now(timezone.utc) else UNHEALTHY
+            return HEALTHY if body == EXPECTED[signal] else UNHEALTHY
     except urllib.error.HTTPError:
         return UNHEALTHY
     except Exception:

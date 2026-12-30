@@ -21,6 +21,7 @@ import (
 	cu "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/connectorusage"
 	ec "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/evidencecredential"
 	pa "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/presentationaccess"
+	rs "github.com/kola-white/rsa-attestation-engine/apps/evt-api-go/internal/reviewersample"
 )
 
 type Dependencies struct {
@@ -40,6 +41,7 @@ type App struct {
 	maintenance sync.RWMutex
 	lastPrune   time.Time
 	file        FileConfig
+	sample      *rs.Gateway
 }
 
 func Owns(path string) bool {
@@ -72,7 +74,7 @@ func New(path string, d Dependencies) (*App, error) {
 	if e != nil {
 		return nil, ErrConfig
 	}
-	flow, e := pa.New(pa.Config{Origin: f.Origin, Portal: f.Origin, Mode: pa.Genuine, Generation: f.Generation, KID: f.RequestKID, ReferenceKey: c.referenceKey, Signer: c.signer, SignerFrom: f.RequestFrom, SignerUntil: f.RequestUntil, State: state, Trust: f.Trust, Material: material.Material, GenuineReady: ready, Authorize: cp.Check, Observe: usage.Record, Credential: identity.Select, Recipient: func(ctx context.Context, tenant string) (pa.Recipient, error) {
+	lookup := func(ctx context.Context, tenant string) (pa.Recipient, error) {
 		connection, callback, e := auth.Connection(ctx, tenant)
 		if e != nil {
 			return pa.Recipient{}, pa.ErrUnavailable
@@ -82,25 +84,50 @@ func New(path string, d Dependencies) (*App, error) {
 			return pa.Recipient{}, pa.ErrUnavailable
 		}
 		return pa.Recipient{Account: connection.Account, Label: label, AIClient: callback}, nil
-	}})
+	}
+	flow, e := pa.New(pa.Config{Origin: f.Origin, Portal: f.Origin, Mode: pa.Genuine, Generation: f.Generation, KID: f.RequestKID, ReferenceKey: c.referenceKey, Signer: c.signer, SignerFrom: f.RequestFrom, SignerUntil: f.RequestUntil, State: state, Trust: f.Trust, Material: material.Material, GenuineReady: ready, Authorize: cp.Check, Observe: usage.Record, Credential: identity.Select, Recipient: lookup})
 	if e != nil {
 		return nil, ErrConfig
 	}
-	transport, e := api.New(api.Config{Origin: f.Origin, AllowedOrigins: f.AllowedOrigins, Version: d.Version, Workflow: flow, TokenVerifier: auth.TokenVerifier})
+	var workflow api.Workflow = flow
+	var privateWorkflow ch.Workflow = flow
+	var sampleGateway *rs.Gateway
+	if spec := f.ReviewerSample; spec != nil {
+		var runtime *rs.Runtime
+		fixture, stateKey, referenceKey, sampleError := loadSample(c)
+		if sampleError == nil {
+			marker := ""
+			runtime, sampleError = rs.New(rs.Config{Enabled: spec.Enabled, Account: spec.Account, Origin: f.Origin, Base: state, StateKey: stateKey, ReferenceKey: referenceKey, Fixture: fixture, OperationGate: flow.OperationGate(), Lookup: lookup, AccountActive: func(ctx context.Context, account string) bool { return ready(ctx) && identity.Active(ctx, account) }, Admission: sampleAdmission(spec.InstallationFile, func() string { return marker })})
+			if sampleError == nil {
+				marker, _ = runtime.Summary()["installation_sha256"].(string)
+			}
+		}
+		// Missing/invalid sample material disables this account only. It never
+		// redirects a sample operation to the genuine service.
+		if sampleError != nil {
+			runtime = nil
+		}
+		sampleGateway, e = rs.NewGateway(flow, runtime, spec.Account, lookup)
+		if e != nil {
+			return nil, ErrConfig
+		}
+		workflow, privateWorkflow = sampleGateway, sampleGateway.Private(flow)
+	}
+	transport, e := api.New(api.Config{Origin: f.Origin, AllowedOrigins: f.AllowedOrigins, Version: d.Version, Workflow: workflow, TokenVerifier: auth.TokenVerifier})
 	if e != nil {
 		return nil, ErrConfig
 	}
 	profileFor := func(ctx context.Context, account string) (any, error) {
-		if !identity.Active(ctx, account) {
+		if !identity.Active(ctx, account) || (f.ReviewerSample != nil && f.ReviewerSample.Account == account) {
 			return nil, pa.ErrAccess
 		}
 		return holderProfile(f, &c.signer.PublicKey, account)
 	}
-	private, e := ch.New(ch.Config{Origin: f.Origin, LoginURL: f.LoginURL, Account: identity.Private, Workflow: flow, Connections: auth, Profile: profileFor})
+	private, e := ch.New(ch.Config{Origin: f.Origin, LoginURL: f.LoginURL, Account: identity.Private, Workflow: privateWorkflow, Connections: auth, Profile: profileFor})
 	if e != nil {
 		return nil, ErrConfig
 	}
-	a := &App{mux: http.NewServeMux(), origin: f.Origin, state: state, material: material, from: f.RequestFrom, until: f.RequestUntil, file: f}
+	a := &App{mux: http.NewServeMux(), origin: f.Origin, state: state, material: material, from: f.RequestFrom, until: f.RequestUntil, file: f, sample: sampleGateway}
 	auth.Register(a.mux)
 	transport.Register(a.mux)
 	private.Register(a.mux)
@@ -132,11 +159,19 @@ func New(path string, d Dependencies) (*App, error) {
 		w.Header().Set("Content-Type", "application/json")
 		now := time.Now()
 		if !now.Before(a.from) && now.Before(a.until) && ready(r.Context()) && material.Health().State == "AUTHENTICATED_CURRENT" && a.maintenanceOK() {
-			w.Write([]byte(`{"ready":true}`))
+			if a.sample != nil {
+				json.NewEncoder(w).Encode(map[string]any{"ready": true, "reviewerSample": a.sample.Health(r.Context())})
+			} else {
+				w.Write([]byte(`{"ready":true}`))
+			}
 			return
 		}
 		w.WriteHeader(503)
-		w.Write([]byte(`{"ready":false}`))
+		if a.sample != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ready": false, "reviewerSample": a.sample.Health(r.Context())})
+		} else {
+			w.Write([]byte(`{"ready":false}`))
+		}
 	})
 	return a, nil
 }
@@ -173,6 +208,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (a *App) Start(ctx context.Context) {
 	a.once.Do(func() {
 		go a.material.Run(ctx)
+		if a.sample != nil {
+			go a.sample.Run(ctx)
+		}
 		go func() {
 			ticker := time.NewTicker(time.Minute)
 			defer ticker.Stop()
@@ -181,6 +219,9 @@ func (a *App) Start(ctx context.Context) {
 				var err error
 				if EpochAllowed(a.file) {
 					_, err = a.state.Prune(job)
+					if a.sample != nil {
+						_ = a.sample.Maintain(job)
+					}
 				} else {
 					err = ErrConfig
 				}

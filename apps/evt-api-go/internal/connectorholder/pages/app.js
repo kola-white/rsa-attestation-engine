@@ -80,7 +80,7 @@
       try {
         const r = await post("/mcp03/receipt/read",{receiptRef:ref});byId("result").textContent = JSON.stringify(r.outcome,null,2);
         byId("claims").textContent = r.issuerAssertedClaims ? JSON.stringify(r.issuerAssertedClaims,null,2) : "No accepted claim context is available for this result.";
-        byId("receipt").hidden = false;message("Private point-in-time receipt loaded.");
+        byId("receipt").hidden = false;message(r.outcome && r.outcome.synthetic ? "SYNTHETIC DEMONSTRATION ONLY. Automated sample participant; no real person's role, evidence or human approval is represented." : "Private point-in-time receipt loaded.");
       } catch(e) {message(e.message);byId("receipt").hidden = true;}
     }
     byId("reload").addEventListener("click",load);

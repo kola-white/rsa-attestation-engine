@@ -120,6 +120,27 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(handler.probe("http://private.example"), 3)
         self.assertIsNone(handler.NoRedirect().redirect_request(None, None, 302, "", {}, "http://private.example"))
 
+    def test_sample_readiness_never_hides_missing_expired_or_held_participant(self):
+        sample = {"synthetic": True, "ready": True, "reviewRequired": False,
+                  "until": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()}
+        class Response:
+            status = 200
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self, size): return json.dumps(body).encode()
+        opener = SimpleNamespace(open=lambda *args, **kwargs: Response())
+        with patch.object(handler.urllib.request, "build_opener", return_value=opener), patch.dict(handler.os.environ, {"MCP_EXPECT_REVIEWER_SAMPLE": "1"}):
+            body = {"ready": True, "reviewerSample": sample}
+            self.assertEqual(handler.probe("MCPReadiness"), handler.HEALTHY)
+            for broken in ({"ready": True}, {"ready": False, "reviewerSample": sample},
+                           {"ready": True, "reviewerSample": dict(sample, ready=False)},
+                           {"ready": True, "reviewerSample": dict(sample, reviewRequired=True)},
+                           {"ready": True, "reviewerSample": dict(sample, synthetic=False)},
+                           {"ready": True, "reviewerSample": dict(sample, until="2020-01-01T00:00:00Z")}):
+                body = broken
+                self.assertNotEqual(handler.probe("MCPReadiness"), handler.HEALTHY)
+
     def test_static_cdn_age_is_not_probe_staleness(self):
         class Response:
             status = 200
