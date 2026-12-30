@@ -39,6 +39,17 @@ func Postgres(t testing.TB) Fixture {
 	if e = admin.Ping(); e != nil {
 		t.Fatal(e)
 	}
+	// Roles are cluster-wide, while advisory locks are database-local. Serialize
+	// their creation in the shared bootstrap database, not each new fixture DB.
+	_, e = admin.Exec(`DO $roles$ BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended('cvera.connector-test-roles',0));
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='cvera_data_owner') THEN CREATE ROLE cvera_data_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='cvera_api_runtime') THEN CREATE ROLE cvera_api_runtime LOGIN PASSWORD 'connector_runtime_test' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='connector_intruder') THEN CREATE ROLE connector_intruder NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
+ END $roles$;`)
+	if e != nil {
+		t.Fatal(e)
+	}
 	name := "cvera_mcp_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	if _, e = admin.Exec(`CREATE DATABASE ` + name); e != nil {
 		t.Fatal(e)
@@ -54,12 +65,7 @@ func Postgres(t testing.TB) Fixture {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { owner.Close() })
-	_, e = owner.Exec(`DO $roles$ BEGIN
- PERFORM pg_advisory_xact_lock(hashtextextended('cvera.connector-test-roles',0));
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='cvera_data_owner') THEN CREATE ROLE cvera_data_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='cvera_api_runtime') THEN CREATE ROLE cvera_api_runtime LOGIN PASSWORD 'connector_runtime_test' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='connector_intruder') THEN CREATE ROLE connector_intruder NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;END IF;
- END $roles$;
+	_, e = owner.Exec(`
  ALTER SCHEMA public OWNER TO cvera_data_owner;
  SET ROLE cvera_data_owner;
  CREATE TABLE public.portable_lifecycle_receipts(synthetic_stub boolean);
