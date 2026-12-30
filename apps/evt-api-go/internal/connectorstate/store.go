@@ -25,6 +25,10 @@ var (
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9_.:/=-]{1,256}$`)
 
+// ReviewerSamplePrefix is a storage partition, never issuer or account authority.
+// Public genuine trust profile keys are unprefixed 43-character references.
+const ReviewerSamplePrefix = "review-sample/"
+
 // Record metadata contains only opaque IDs. No claims, evidence, tokens, names
 // or contact details belong in keys, subjects or request IDs.
 type Record struct {
